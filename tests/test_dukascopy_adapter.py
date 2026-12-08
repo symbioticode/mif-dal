@@ -80,6 +80,15 @@ def test_supports_btc(adapter):
     assert adapter.supports("BTC-USD") is True
 
 
+FOREX_MAJORS = ["EUR-USD", "GBP-USD", "USD-JPY", "USD-CHF", "AUD-USD"]
+
+
+@pytest.mark.parametrize("asset_id", FOREX_MAJORS)
+def test_supports_forex_majors(adapter, asset_id):
+    assert adapter.supports(asset_id) is True
+    assert adapter.SYMBOL_MAP[asset_id] == asset_id.replace("-", "").lower()
+
+
 def test_supports_eth(adapter):
     assert adapter.supports("ETH-USD") is True
 

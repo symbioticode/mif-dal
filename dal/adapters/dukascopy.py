@@ -60,6 +60,12 @@ class DukascopyAdapter:
         "AVAX-USD": "avaxusd",
         "LINK-USD": "linkusd",
         # PAXG-USD: not available on Dukascopy
+        # Forex majors (declare calendar="FOREX_245" for DQF)
+        "EUR-USD": "eurusd",
+        "GBP-USD": "gbpusd",
+        "USD-JPY": "usdjpy",
+        "USD-CHF": "usdchf",
+        "AUD-USD": "audusd",
     }
 
     # DAL timeframe → dukascopy-node code mapping
