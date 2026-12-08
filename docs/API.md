@@ -187,7 +187,7 @@ from dal.adapters.yahoo import YahooAdapter
 from dal.adapters.dukascopy import DukascopyAdapter
 ```
 
-- Forex pairs and crypto
+- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`)
 - Requires Node.js and `dukascopy-node` installed globally
 - Detected via `dukascopy-node --help` at runtime; tests skip if absent
 
