@@ -2,6 +2,16 @@
 
 All notable changes to mif-dal are documented here.
 
+## [0.2.1] — 2026-12-23
+
+### Fixed
+- **C2** : declare runtime dependencies `packaging>=21.0` and `requests>=2.31`; the wheel can import `dal` and run without the `dev` extras.
+- **C1** : declare `pyarrow>=14.0.0,<26.0.0` (compatible with the pinned `numpy<2`) instead of relying on an undeclared/incompatible transitive pyarrow; remove `pytest` and `pytest-cov` from runtime dependencies.
+- **CI** : add a cold-start wheel job on Python 3.11 and 3.12 and run the same check before publishing to PyPI.
+
+### Known issues
+- Remaining P0 (not fixed in this hotfix): A1 internal gaps invisible in completeness/AQI, A3 Dukascopy imputes a 0.0 volume, A4 `assembly_hash` depends on pandas/pyarrow versions. Follow-up: canonical serialization and the remaining audit findings.
+
 ## [0.2.0] — 2026-08-03
 
 ### Added
