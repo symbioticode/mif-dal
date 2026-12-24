@@ -27,5 +27,17 @@ jobs:
       - name: Build package
         run: python -m build
 
+      - name: Verify wheel cold-start
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          python -m venv "$RUNNER_TEMP/coldstart-venv"
+          "$RUNNER_TEMP/coldstart-venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/coldstart-venv/bin/python" -m pip install dist/*.whl
+          cp scripts/coldstart_smoke.py "$RUNNER_TEMP/coldstart_smoke.py"
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/coldstart-venv/bin/python" coldstart_smoke.py "$version"
+
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b  # release/v1
