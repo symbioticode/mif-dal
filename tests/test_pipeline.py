@@ -31,6 +31,7 @@ def base_kwargs(
         "raw_stream": sample_stream,
         "asset_id": "PAXG-USD",
         "calendar": "NYSE",
+        "timeframe": "1D",
         "dqf_mode": DQFMode.DIAGNOSTIC,
         "dqf_version_target": "",
         "source_manifest": (sample_manifest_entry,),
@@ -45,7 +46,8 @@ def _fake_report(status: str, mpi: float = 95.0) -> MagicMock:
     fake = MagicMock()
     fake.overall_status = status
     fake.purity_index = mpi
-    fake.dqf_version = "1.2.0"
+    fake.dqf_version = "2.0.0"
+    fake.verify.return_value = True
     fake.cleaned_data = pd.DataFrame(
         {
             "open": [100.0, 101.0],
@@ -117,6 +119,7 @@ class TestAssemblyHash:
             ).hexdigest()
             assert call.kwargs["raw_data_hash"] == expected_hash
             assert call.kwargs["calendar"] == "NYSE"
+            assert call.kwargs["timeframe"] == "1d"
 
 
 class TestVoidPath:
@@ -175,3 +178,58 @@ class TestVersionGate:
         base_kwargs["dqf_version_target"] = ""
         h = assemble_handoff(**base_kwargs)
         assert h.dqf_version_target == ""
+
+
+class TestReviewLot3Refusals:
+    def test_fail_status_raises_dqf_fail(self, base_kwargs: dict[str, Any]) -> None:
+        from dal.core import pipeline as p
+
+        with patch.object(p, "DQFValidator") as MockValidator:
+            instance = MockValidator.return_value
+            fake = _fake_report("FAIL")
+            instance.validate.return_value = fake
+            with pytest.raises(DALHandoffError) as exc:
+                assemble_handoff(**base_kwargs)
+            assert exc.value.reason == "DQF_FAIL"
+            assert exc.value.dqf_report is fake
+
+    def test_uncertified_status_raises_dqf_uncertified(
+        self, base_kwargs: dict[str, Any]
+    ) -> None:
+        from dal.core import pipeline as p
+
+        with patch.object(p, "DQFValidator") as MockValidator:
+            instance = MockValidator.return_value
+            fake = _fake_report("UNCERTIFIED")
+            instance.validate.return_value = fake
+            with pytest.raises(DALHandoffError) as exc:
+                assemble_handoff(**base_kwargs)
+            assert exc.value.reason == "DQF_UNCERTIFIED"
+            assert exc.value.dqf_report is fake
+
+    def test_invalid_signature_is_checked_first(
+        self, base_kwargs: dict[str, Any]
+    ) -> None:
+        from dal.core import pipeline as p
+
+        with patch.object(p, "DQFValidator") as MockValidator:
+            instance = MockValidator.return_value
+            fake = _fake_report("VOID")
+            fake.verify.return_value = False
+            instance.validate.return_value = fake
+            with pytest.raises(DALHandoffError) as exc:
+                assemble_handoff(**base_kwargs)
+            assert exc.value.reason == "DQF_SIGNATURE"
+            assert exc.value.dqf_report is fake
+
+    def test_unknown_timeframe_rejected_before_validation(
+        self, base_kwargs: dict[str, Any]
+    ) -> None:
+        from dal.core import pipeline as p
+        from dal.exceptions import DALConfigError
+
+        base_kwargs["timeframe"] = "1X"
+        with patch.object(p, "DQFValidator") as MockValidator:
+            with pytest.raises(DALConfigError, match="timeframe"):
+                assemble_handoff(**base_kwargs)
+            MockValidator.assert_not_called()

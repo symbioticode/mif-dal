@@ -18,7 +18,7 @@ from packaging.version import Version
 
 from dal import __version__ as _DAL_VERSION
 from dal.core.handoff import DALHandoff
-from dal.exceptions import DALHandoffError, DALVersionError
+from dal.exceptions import DALConfigError, DALHandoffError, DALVersionError
 
 if TYPE_CHECKING:
     from dqf import DQFReport
@@ -29,12 +29,42 @@ _DQF_STATUS_TO_DAL: dict[str, str] = {
     "WARNING": "WARNING",
 }
 
+# Explicit DAL → DQF cadence table. Never use .lower(): DAL 1M is one minute
+# while 1Mo is one month; 1D is daily.
+DAL_TO_DQF_TIMEFRAME: dict[str, str] = {
+    "1M": "1m",
+    "2M": "2m",
+    "5M": "5m",
+    "15M": "15m",
+    "30M": "30m",
+    "90M": "90m",
+    "1H": "1h",
+    "4H": "4h",
+    "1D": "1d",
+    "5D": "5d",
+    "1W": "1w",
+    "1Mo": "1mo",
+    "3Mo": "3mo",
+}
+
+
+def to_dqf_timeframe(timeframe: str) -> str:
+    """Convert a DAL timeframe code to the closed lowercase DQF code."""
+    try:
+        return DAL_TO_DQF_TIMEFRAME[timeframe]
+    except KeyError as exc:
+        accepted = ", ".join(sorted(DAL_TO_DQF_TIMEFRAME))
+        raise DALConfigError(
+            f"Unsupported timeframe {timeframe!r}; accepted DAL codes: {accepted}"
+        ) from exc
+
 
 def assemble_handoff(
     *,
     raw_stream: pd.DataFrame,
     asset_id: str,
     calendar: str,
+    timeframe: str,
     dqf_mode: DQFMode,
     dqf_version_target: str,
     source_manifest: tuple[dict[str, Any], ...],
@@ -46,9 +76,12 @@ def assemble_handoff(
     """Run S3+S4+S5: hash raw data, certify via DQF, emit DALHandoff or raise.
 
     Raises:
+        DALConfigError: unknown DAL timeframe code.
         DALVersionError: installed `mif-dqf` < `dqf_version_target`.
-        DALHandoffError: DQF returned VOID or an unrecognised status.
+        DALHandoffError: DQF returned VOID/FAIL/UNCERTIFIED, an invalid
+            signature, or an unrecognised status.
     """
+    dqf_timeframe = to_dqf_timeframe(timeframe)
     _check_dqf_version(dqf_version_target)
 
     assembly_hash = _hash_raw_stream(raw_stream)
@@ -59,6 +92,7 @@ def assemble_handoff(
         raw_stream,
         calendar=calendar,
         raw_data_hash=assembly_hash,
+        timeframe=dqf_timeframe,
     )
 
     dqf_status = _map_dqf_status(report, asset_id)
@@ -100,6 +134,14 @@ def _check_dqf_version(target: str) -> None:
 
 
 def _map_dqf_status(report: DQFReport, asset_id: str) -> str:
+    # Signature is checked first: an unverifiable manifest is refused even if
+    # its status field says CERTIFIED.
+    if not report.verify():
+        raise DALHandoffError(
+            f"DQF manifest signature is invalid for {asset_id}.",
+            reason="DQF_SIGNATURE",
+            dqf_report=report,
+        )
     status = report.overall_status
     if status in _DQF_STATUS_TO_DAL:
         return _DQF_STATUS_TO_DAL[status]
@@ -107,6 +149,18 @@ def _map_dqf_status(report: DQFReport, asset_id: str) -> str:
         raise DALHandoffError(
             f"DQF returned VOID for {asset_id} — certification cannot proceed.",
             reason="DQF_VOID",
+            dqf_report=report,
+        )
+    if status == "FAIL":
+        raise DALHandoffError(
+            f"DQF returned FAIL for {asset_id} — advisory check failed.",
+            reason="DQF_FAIL",
+            dqf_report=report,
+        )
+    if status == "UNCERTIFIED":
+        raise DALHandoffError(
+            f"DQF returned UNCERTIFIED for {asset_id} — calendar not certifiable.",
+            reason="DQF_UNCERTIFIED",
             dqf_report=report,
         )
     raise DALHandoffError(
