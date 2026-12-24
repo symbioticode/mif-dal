@@ -7,9 +7,15 @@ All notable changes to mif-dal are documented here.
 ### Added
 - Dukascopy adapter supports forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF` and `AUD-USD` (calendar `FOREX_245`).
 
-## [0.2.1] — 2026-12-23
+## [0.2.2] — 2026-12-24
+
+> Release 0.2.1 was tagged (`v0.2.1`) but **never published on PyPI**: unpinned hatchling 1.33.0 generated
+> `Metadata-Version: 2.5`, rejected by the pinned PyPI publish action (twine 6.1.0). 0.2.2 contains the same
+> C1/C2 fixes plus the build metadata fixes below.
 
 ### Fixed
+- **Build** : bound `hatchling>=1.27,<1.32` so the wheel/sdist metadata remains accepted by the pinned PyPI action (Metadata-Version 2.4).
+- **CI/publication** : check built distributions with `twine check --strict` in a dedicated venv using `twine==6.1.0` and `packaging==25.0` (before upload in the publish workflow).
 - **C2** : declare runtime dependencies `packaging>=21.0` and `requests>=2.31`; the wheel can import `dal` and run without the `dev` extras.
 - **C1** : declare `pyarrow>=14.0.0,<26.0.0` (compatible with the pinned `numpy<2`) instead of relying on an undeclared/incompatible transitive pyarrow; remove `pytest` and `pytest-cov` from runtime dependencies.
 - **CI** : add a cold-start wheel job on Python 3.11 and 3.12 and run the same check before publishing to PyPI.
