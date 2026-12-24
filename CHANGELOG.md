@@ -2,6 +2,11 @@
 
 All notable changes to mif-dal are documented here.
 
+## [Unreleased]
+
+### Added
+- Dukascopy adapter supports forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF` and `AUD-USD` (calendar `FOREX_245`).
+
 ## [0.2.1] — 2026-12-23
 
 ### Fixed
