@@ -1,4 +1,4 @@
-# API Reference — mif-dal v0.1.0
+# API Reference — mif-dal v0.3.0.dev0
 
 ## DAL
 
@@ -23,8 +23,9 @@ handoff = dal.get_certified_stream(
     source_preference: list[str],
     start: str,              # "YYYY-MM-DD"
     end: str,                # "YYYY-MM-DD"
-    calendar: str,           # mandatory — "CRYPTO_247" | "NYSE" | "FOREX_24_5"
-    dqf_version_target: str, # minimum mif-dqf version, e.g. "1.2.0"
+    calendar: str,           # mandatory — "CRYPTO_247" (certifiable) | "NYSE" | "LSE" | "EURONEXT" | "FOREX_245"
+    timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
+    dqf_version_target: str, # minimum mif-dqf version, e.g. "2.0.0"
 ) -> DALHandoff
 ```
 
@@ -32,9 +33,13 @@ handoff = dal.get_certified_stream(
 
 | Exception | Condition |
 |---|---|
-| `DALConfigError` | `calendar` missing or invalid before any network call |
+| `DALConfigError` | `calendar` or `timeframe` missing/invalid before any network call |
 | `DALVersionError` | Installed mif-dqf < `dqf_version_target` |
-| `DALHandoffError` | DQF returned VOID, or all sources failed |
+| `DALHandoffError` | DQF VOID/FAIL/UNCERTIFIED, invalid signature (`DQF_SIGNATURE`), or all sources failed |
+
+Only `CRYPTO_247` is certifiable. `NYSE`/`LSE`/`EURONEXT`/`FOREX_245` return
+`DQF_UNCERTIFIED`; equities and forex (including Dukascopy forex majors) must
+use `get_diagnostic_stream()`.
 
 ### `DAL.get_diagnostic_stream()`
 
@@ -49,11 +54,13 @@ handoff = dal.get_diagnostic_stream(
     end: str,
     calendar: str,           # required even in diagnostic (DALHandoff invariant)
     dqf_version_target: str = "",
+    timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
 ) -> DALHandoff
 ```
 
-Always returns a `DALHandoff`. Does not raise on DQF WARNING or VOID —
-the DQF result is available in `handoff.dqf_report`.
+Returns a `DALHandoff` on PASS/WARNING. Raises `DALHandoffError` on DQF
+VOID/FAIL/UNCERTIFIED or invalid signature (`DQF_SIGNATURE`); the full result
+is always available in `handoff.dqf_report` when emitted.
 
 ---
 
@@ -152,7 +159,7 @@ class DALVersionError(DALError):
 class DALHandoffError(DALError):
     """Handoff could not be emitted.
     Attributes:
-        reason: "DQF_VOID" | "ALL_SOURCES_FAILED" | "DQF_UNEXPECTED_STATUS"
+        reason: "DQF_VOID" | "DQF_FAIL" | "DQF_UNCERTIFIED" | "DQF_SIGNATURE" | "ALL_SOURCES_FAILED" | "DQF_UNEXPECTED_STATUS"
         dqf_report: DQFReport | None
         source_failures: list[dict] | None"""
 ```
@@ -187,7 +194,7 @@ from dal.adapters.yahoo import YahooAdapter
 from dal.adapters.dukascopy import DukascopyAdapter
 ```
 
-- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`)
+- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`; use `get_diagnostic_stream`, certification returns `DQF_UNCERTIFIED`)
 - Requires Node.js and `dukascopy-node` installed globally
 - Detected via `dukascopy-node --help` at runtime; tests skip if absent
 
@@ -201,7 +208,7 @@ from dal.interfaces.source import FetchRequest
 
 source = InMemorySource({"TEST-USD": df})
 req = FetchRequest(asset_id="TEST-USD", start="2024-01-01",
-                   end="2024-12-31", timeframe="1D", calendar="NYSE")
+                   end="2024-12-31", timeframe="1D")
 result = source.fetch(req)
 ```
 
@@ -230,6 +237,6 @@ Combined data quality score for D-SIG: `0.60 × dqf_mpi + 0.40 × aqi`.
 
 | Value | Market | Trading days |
 |---|---|---|
-| `CRYPTO_247` | Cryptocurrency | 24/7, 365 days |
-| `NYSE` | US equities | Mon–Fri, US holidays excluded |
-| `FOREX_24_5` | Foreign exchange | Mon–Fri, continuous |
+| `CRYPTO_247` | Cryptocurrency | 24/7, 365 days — only certifiable calendar |
+| `NYSE` | US equities | Mon–Fri; use `get_diagnostic_stream`, certification returns `DQF_UNCERTIFIED` |
+| `FOREX_245` | Foreign exchange | Mon–Fri, continuous; Sunday evening UTC legitimate, Saturday UTC off-calendar |

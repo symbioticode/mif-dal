@@ -170,7 +170,7 @@ are the mandatory checks.
 TypeError: DAL.__init__() missing 1 required positional argument: 'sources'
 ```
 
-**Cause:** `DAL.__init__` requires explicit `sources` in v0.1.0.
+**Cause:** `DAL.__init__` requires explicit `sources` in the 0.3 line.
 `verify_install.py` must pass sources explicitly.
 
 **Fix:** See `scripts/test_install.py` for the corrected version.
@@ -185,10 +185,10 @@ TypeError: DAL.__init__() missing 1 required positional argument: 'sources'
 SettingWithCopyWarning: A value is trying to be set on a copy of a slice
 ```
 
-**Cause:** pandas >= 2.0 changed slice behavior. Fixed in v0.1.0 by
+**Cause:** pandas >= 2.0 changed slice behavior. Fixed in the 0.1+ line by
 replacing `df.rename(inplace=True)` with `df = df.rename(...)`.
 
-If you see this warning, ensure you are on `mif-dal >= 0.1.0`.
+If you see this warning, ensure you are on the current `mif-dal` release line.
 
 ---
 

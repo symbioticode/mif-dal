@@ -1,9 +1,9 @@
 # MIF-DAL — Data Abstraction Layer
 
-[![tests](https://img.shields.io/badge/tests-169%2F169%20passing-brightgreen)](https://github.com/symbioticode/mif-dal/actions)
-[![version](https://img.shields.io/pypi/v/mif-dal)](https://pypi.org/project/mif-dal/)
-[![python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/mif-dal/)
-[![license](https://img.shields.io/badge/license-MIT-yellow)](LICENSE)
+[![Tests](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/pypi/v/mif-dal)](https://pypi.org/project/mif-dal/)
+[![Python](https://img.shields.io/pypi/pyversions/mif-dal)](https://pypi.org/project/mif-dal/)
+[![License](https://img.shields.io/pypi/l/mif-dal)](https://github.com/symbioticode/mif-dal/blob/main/LICENSE)
 
 **mif-dal** is the data assembly layer of the [MIF ecosystem](#the-mif-ecosystem).
 It fetches OHLCV market data from external sources, certifies it through
@@ -57,7 +57,7 @@ from available sources for this asset and date range?"*
 pip install mif-dal
 ```
 
-Requires Python 3.11+ and `mif-dqf >= 1.2.0` (installed automatically).
+Requires Python 3.11+ and `mif-dqf >= 2.0.0, < 3.0.0` (installed automatically).
 
 ### Optional: Dukascopy adapter
 
@@ -85,7 +85,8 @@ h_paxg = dal.get_certified_stream(
     start="2024-01-01",
     end="2024-12-31",
     calendar="CRYPTO_247",
-    dqf_version_target="1.2.0",
+    timeframe="1D",
+    dqf_version_target="2.0.0",
 )
 
 h_btc = dal.get_certified_stream(
@@ -94,7 +95,8 @@ h_btc = dal.get_certified_stream(
     start="2024-01-01",
     end="2024-12-31",
     calendar="CRYPTO_247",
-    dqf_version_target="1.2.0",
+    timeframe="1D",
+    dqf_version_target="2.0.0",
 )
 
 # Caller constructs the ratio
@@ -106,6 +108,12 @@ print(f"Hash PAXG  : {h_paxg.assembly_hash[:16]}...")
 print(f"Hash BTC   : {h_btc.assembly_hash[:16]}...")
 ```
 
+> **Certifiable calendar only:** a `get_certified_stream()` handoff can only be
+> `PASS` with `calendar="CRYPTO_247"`. Equities (`NYSE`) and forex (`FOREX_245`,
+> including the Dukascopy forex majors `EUR-USD`, `GBP-USD`, `USD-JPY`,
+> `USD-CHF`, `AUD-USD`) are valid for validation but must go through
+> `get_diagnostic_stream()`; certification raises `DQF_UNCERTIFIED`.
+
 ### Diagnostic mode (exploratory, no version enforcement)
 
 ```python
@@ -115,6 +123,7 @@ h = dal.get_diagnostic_stream(
     start="2023-01-01",
     end="2023-12-31",
     calendar="CRYPTO_247",
+    timeframe="1D",
 )
 print(h.dqf_report)
 ```
@@ -129,7 +138,7 @@ Every successful call returns a `DALHandoff` — a frozen dataclass with 15 fiel
 |---|---|---|
 | `stream` | `pd.DataFrame` | OHLCV, UTC DatetimeIndex, no NaN, sorted ascending |
 | `asset_id` | `str` | e.g. `"PAXG-USD"` |
-| `calendar` | `str` | e.g. `"CRYPTO_247"`, `"NYSE"` |
+| `calendar` | `str` | Declared calendar; only `CRYPTO_247` is certifiable (`NYSE`/`FOREX_245` use diagnostic mode) |
 | `assembly_hash` | `str` | SHA-256 of raw bytes before any transformation |
 | `handoff_timestamp` | `datetime` | UTC emission time |
 | `dal_version` | `str` | mif-dal package version |
@@ -189,8 +198,9 @@ except DALVersionError as e:
     # Installed mif-dqf < dqf_version_target
     print(e)
 except DALHandoffError as e:
-    # DQF returned VOID, or all sources failed
-    print(e.reason)          # "DQF_VOID" | "ALL_SOURCES_FAILED"
+    # DQF refused (VOID/FAIL/UNCERTIFIED/bad signature) or all sources failed
+    print(e.reason)          # DQF_VOID | DQF_FAIL | DQF_UNCERTIFIED | DQF_SIGNATURE | ALL_SOURCES_FAILED
+    print(e.dqf_report)      # DQFReport when the failure comes from DQF
     print(e.source_failures) # list of per-source error details
 ```
 
@@ -254,7 +264,7 @@ mif-dqf is included in `DALHandoff.dqf_report`.
 
 If you hold a `DALHandoff` and want to revalidate it independently by calling
 `mif-dqf` directly (rather than going back through `mif-dal`), you must pass
-`raw_data_hash=handoff.assembly_hash` explicitly:
+`raw_data_hash=handoff.assembly_hash` and `timeframe` explicitly:
 
 ```python
 from dqf import DQFConfig, DQFMode, DQFValidator
@@ -264,6 +274,7 @@ validator = DQFValidator(DQFConfig(mode=DQFMode.CERTIFICATION))
 report = validator.validate(
     handoff.stream,
     calendar=handoff.calendar,
+    timeframe=handoff.dqf_report.manifest["provenance"]["timeframe"],
     raw_data_hash=handoff.assembly_hash,  # required to reproduce the same MIF-UID
 )
 
@@ -276,7 +287,12 @@ different output format). If you omit `raw_data_hash`, `mif-dqf` silently
 computes its own hash instead of raising an error — the call succeeds, but it
 produces a **different `MIF-UID`** than the one in the original
 `DALHandoff.dqf_report`, with no warning that anything went wrong. Always pass
-`raw_data_hash=handoff.assembly_hash` when revalidating outside `mif-dal`.
+`raw_data_hash=handoff.assembly_hash` and the declared `timeframe` when
+revalidating outside `mif-dal`, and check `report.verify()`.
+
+**Known limit (lot 3 / 0.3.0)**: `assembly_hash` is still computed from
+`to_parquet()`, so the DAL-sourced MIF-UID remains dependent on pyarrow/pandas
+versions until canonical serialization is adopted (`mif-hash-v2`).
 
 ---
 

@@ -38,8 +38,11 @@ Caller
           ▼
     [S4] DQF Gate                          [CORE]
           │  mif-dqf validates OHLCV physics, calendar, gaps
-          │  CERTIFIED → dqf_status="PASS"
+          │  verify() false → DALHandoffError(reason="DQF_SIGNATURE") (first)
+          │  CERTIFIED → dqf_status="PASS" (CRYPTO_247 only)
           │  WARNING   → dqf_status="WARNING" (emitted with flag)
+          │  FAIL      → DALHandoffError(reason="DQF_FAIL")
+          │  UNCERTIFIED → DALHandoffError(reason="DQF_UNCERTIFIED")
           │  VOID      → DALHandoffError(reason="DQF_VOID")
           ▼
     [S5] Handoff Emission                  [CORE]
@@ -68,9 +71,12 @@ Separation: DAL assembles, mif-dqf certifies, mif-core qualifies.
 Every consumer works exclusively through `DALHandoff`. No other return type.
 Atomicity: either a complete handoff, or an exception. No intermediate state.
 
-### D-DAL-005 — DQF FAIL/VOID → exception. WARNING → emit with flag.
-`VOID` = physically invalid data. Continuing would be a structural error.
-`WARNING` = degraded but usable. The caller has context to decide.
+### D-DAL-005 — DQF 2.0 statuses → DAL mapping.
+`verify()` false → `DQF_SIGNATURE` (checked first); `VOID` → `DQF_VOID`;
+`FAIL` → `DQF_FAIL`; `UNCERTIFIED` → `DQF_UNCERTIFIED`; the exception carries
+`dqf_report`. `CERTIFIED` → `dqf_status="PASS"` only for `CRYPTO_247`;
+`WARNING` is emitted with `dqf_status="WARNING"`. Equities/forex
+(including Dukascopy forex majors) use `get_diagnostic_stream()`.
 
 ### D-DAL-006 — assembly_hash anchored on raw data
 Hash computed **before** calendar alignment, before forward-fill, before
@@ -161,9 +167,11 @@ mif-core  →  depends on mif-dal (and transitively on mif-dqf)
 mif-dal calls mif-dqf internally. Users of mif-dal do not call mif-dqf directly.
 
 The `assembly_hash` passes through as `raw_data_hash` to mif-dqf, so both
-layers anchor on the same SHA-256. The `MIF-UID` produced by mif-dqf
-(which includes dqf_version, calendar, and mode in its hash) is distinct
-from `assembly_hash` (which is source-only, transformation-invariant).
+layers anchor on the same SHA-256. The `MIF-UID` produced by mif-dqf 2.0.0
+includes dqf_version, calendar, mode, timeframe and thresholds in its
+canonical-JSON hash, and `report.verify()` checks the signed manifest.
+**Known limit**: `assembly_hash` is still Parquet-derived and therefore
+depends on pandas/pyarrow versions until canonical `mif-hash-v2` adoption.
 
 ---
 

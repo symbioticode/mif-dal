@@ -7,6 +7,16 @@ All notable changes to mif-dal are documented here.
 ### Added
 - Dukascopy adapter supports forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF` and `AUD-USD` (calendar `FOREX_245`).
 
+### Changed (DQF 2.0.0 compatibility, lot 3)
+- Require `mif-dqf>=2.0.0,<3.0.0`.
+- `assemble_handoff()` receives a mandatory DAL `timeframe`; `DAL.get_certified_stream()` / `get_diagnostic_stream()` accept `timeframe="1D"` and forward it. Explicit DAL→DQF map (`1M→1m`, `1Mo→1mo`, `1D→1d`, etc.), never `.lower()`.
+- DQF 2.0.0 status handling: `report.verify()` false → `DALHandoffError(reason="DQF_SIGNATURE")` (checked first); `FAIL` → `DQF_FAIL`; `UNCERTIFIED` → `DQF_UNCERTIFIED`; `VOID` → `DQF_VOID`; all carry `dqf_report`.
+- Only `CRYPTO_247` can produce a certified `PASS`; equities and forex (including the five Dukascopy forex majors) must use `get_diagnostic_stream()`.
+- README badges now use the CI workflow/PyPI dynamic block.
+
+### Known issues
+- `assembly_hash` is still computed with Parquet and depends on pandas/pyarrow versions; DAL-sourced MIF-UIDs are not yet reproducible across those versions (canonical `mif-hash-v2` adoption pending).
+
 ## [0.2.2] — 2026-12-24
 
 > Release 0.2.1 was tagged (`v0.2.1`) but **never published on PyPI**: unpinned hatchling 1.33.0 generated
