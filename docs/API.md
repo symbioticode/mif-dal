@@ -1,4 +1,4 @@
-# API Reference — mif-dal v0.3.0.dev0
+# API Reference — mif-dal v0.3.0
 
 ## DAL
 
