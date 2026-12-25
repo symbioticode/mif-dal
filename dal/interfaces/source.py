@@ -41,9 +41,10 @@ class SourceFetchError(Exception):
     The resolver wraps aggregated failures in DALHandoffError(ALL_SOURCES_FAILED).
     """
 
-    def __init__(self, message: str, *, source_id: str) -> None:
+    def __init__(self, message: str, *, source_id: str, retryable: bool = True) -> None:
         super().__init__(message)
         self.source_id = source_id
+        self.retryable = retryable
 
 
 @runtime_checkable

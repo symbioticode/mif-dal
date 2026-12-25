@@ -72,10 +72,26 @@ class TestDALHandoffError:
         assert err.reason == "DQF_UNEXPECTED_STATUS"
         assert err.dqf_report is not None
 
-    def test_dqf_fail_reason_rejected(self) -> None:
-        # DQF has no FAIL status; DAL never raises with this reason.
-        with pytest.raises(ValueError, match="reason"):
-            DALHandoffError("oops", reason="DQF_FAIL")
+    def test_dqf_fail_reason_accepted(self) -> None:
+        err = DALHandoffError("advisory FAIL", reason="DQF_FAIL", dqf_report=object())
+        assert err.reason == "DQF_FAIL"
+        assert err.dqf_report is not None
+
+    def test_dqf_uncertified_reason_accepted(self) -> None:
+        err = DALHandoffError(
+            "non-certifiable calendar",
+            reason="DQF_UNCERTIFIED",
+            dqf_report=object(),
+        )
+        assert err.reason == "DQF_UNCERTIFIED"
+        assert err.dqf_report is not None
+
+    def test_dqf_signature_reason_accepted(self) -> None:
+        err = DALHandoffError(
+            "invalid signature", reason="DQF_SIGNATURE", dqf_report=object()
+        )
+        assert err.reason == "DQF_SIGNATURE"
+        assert err.dqf_report is not None
 
     def test_all_sources_failed_reason(self) -> None:
         failures = [

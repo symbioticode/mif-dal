@@ -170,7 +170,7 @@ are the mandatory checks.
 TypeError: DAL.__init__() missing 1 required positional argument: 'sources'
 ```
 
-**Cause:** `DAL.__init__` requires explicit `sources` in v0.1.0.
+**Cause:** `DAL.__init__` requires explicit `sources` in the 0.3 line.
 `verify_install.py` must pass sources explicitly.
 
 **Fix:** See `scripts/test_install.py` for the corrected version.
@@ -185,10 +185,10 @@ TypeError: DAL.__init__() missing 1 required positional argument: 'sources'
 SettingWithCopyWarning: A value is trying to be set on a copy of a slice
 ```
 
-**Cause:** pandas >= 2.0 changed slice behavior. Fixed in v0.1.0 by
+**Cause:** pandas >= 2.0 changed slice behavior. Fixed in the 0.1+ line by
 replacing `df.rename(inplace=True)` with `df = df.rename(...)`.
 
-If you see this warning, ensure you are on `mif-dal >= 0.1.0`.
+If you see this warning, ensure you are on the current `mif-dal` release line.
 
 ---
 
@@ -240,3 +240,18 @@ informational only.
 deactivate  # deactivate current venv
 uv sync --extra dev
 ```
+
+
+---
+
+## Nasdaq Data Link
+
+**Symptom:** `DQF`/`DAL` reports `No rows ...` or `API key missing`.
+
+- Set `NASDAQ_DATA_LINK_API_KEY` or create `~/.nasdaq/data_link_apikey`.
+- `WIKI/PRICES` is free and stops on 2018-03-27; `SHARADAR/SEP` needs a
+  subscription and returns an empty sample otherwise (DAL raises, never emits an
+  empty success).
+- Only daily `1D` is supported; use `calendar="NYSE"` for Nasdaq-listed stocks.
+- The API key is sent only in the `X-Api-Token` header and never appears in
+  errors, logs, `repr`, URLs or manifests.

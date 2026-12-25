@@ -20,7 +20,7 @@ df = pd.DataFrame(
 )
 handoff = DAL(DALConfig(), sources=(InMemorySource("mem", {"X": df}),)).get_certified_stream(
     asset_id="X", source_preference=["mem"], start="2024-01-01", end="2024-01-31",
-    calendar="CRYPTO_247", dqf_version_target="1.2.0",
+    calendar="CRYPTO_247", dqf_version_target="2.1.0", timeframe="1D",
 )
 assert handoff.dqf_status == "PASS", handoff.dqf_status
 assert handoff.dal_version == sys.argv[1], handoff.dal_version

@@ -93,7 +93,7 @@ def sample_stream() -> pd.DataFrame:
             "close": [1.05, 1.15, 1.25],
             "volume": [100.0, 110.0, 120.0],
         },
-        index=pd.date_range("2023-01-01", periods=3, tz="UTC"),
+        index=pd.date_range("2023-01-02", periods=3, tz="UTC"),
     )
 
 

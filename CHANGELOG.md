@@ -2,10 +2,22 @@
 
 All notable changes to mif-dal are documented here.
 
-## [Unreleased]
+## [0.3.0] — 2026-12-24
 
 ### Added
 - Dukascopy adapter supports forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF` and `AUD-USD` (calendar `FOREX_245`).
+- `NasdaqDataLinkAdapter`: daily US equity prices from `WIKI/PRICES` (free, ends 2018-03-27) or `SHARADAR/SEP` (subscription/current data); key in `NASDAQ_DATA_LINK_API_KEY` or `~/.nasdaq/data_link_apikey`, sent only as `X-Api-Token`; adjusted prices; synthetic tests and an optional `network` smoke test (no real prices committed).
+- Coverage for daily tabulated venues and forex counts exchange sessions, not civil days; `SourceFetchError(..., retryable=False)` stops retries on definitive errors.
+
+### Changed (DQF 2.1.0 compatibility, lot 3)
+- Require `mif-dqf>=2.1.0,<3.0.0`; DQF 2.1.0 certifies daily (`1D`) bars for NYSE, LSE, EURONEXT, TSE, HKEX, SSE, FOREX_245 and CRYPTO_247.
+- `assemble_handoff()` receives a mandatory DAL `timeframe`; `DAL.get_certified_stream()` / `get_diagnostic_stream()` accept `timeframe="1D"` and forward it. Explicit DAL→DQF map (`1M→1m`, `1Mo→1mo`, `1D→1d`, etc.), never `.lower()`.
+- DQF 2.0.0 status handling: `report.verify()` false → `DALHandoffError(reason="DQF_SIGNATURE")` (checked first); `FAIL` → `DQF_FAIL`; `UNCERTIFIED` → `DQF_UNCERTIFIED`; `VOID` → `DQF_VOID`; all carry `dqf_report`.
+- `get_certified_stream()` produces a certified `PASS` for CRYPTO_247 and for daily (`1D`) certifiable venue/forex calendars; intraday venue/forex returns `DQF_UNCERTIFIED`.
+- README badges now use the CI workflow/PyPI dynamic block.
+
+### Known issues
+- `assembly_hash` is still computed with Parquet and depends on pandas/pyarrow versions; DAL-sourced MIF-UIDs are not yet reproducible across those versions (canonical `mif-hash-v2` adoption pending).
 
 ## [0.2.2] — 2026-12-24
 

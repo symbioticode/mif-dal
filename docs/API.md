@@ -1,4 +1,4 @@
-# API Reference — mif-dal v0.1.0
+# API Reference — mif-dal v0.3.0
 
 ## DAL
 
@@ -23,8 +23,9 @@ handoff = dal.get_certified_stream(
     source_preference: list[str],
     start: str,              # "YYYY-MM-DD"
     end: str,                # "YYYY-MM-DD"
-    calendar: str,           # mandatory — "CRYPTO_247" | "NYSE" | "FOREX_24_5"
-    dqf_version_target: str, # minimum mif-dqf version, e.g. "1.2.0"
+    calendar: str,           # mandatory — "CRYPTO_247" (certifiable) | "NYSE" | "LSE" | "EURONEXT" | "FOREX_245"
+    timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
+    dqf_version_target: str, # minimum mif-dqf version, e.g. "2.1.0"
 ) -> DALHandoff
 ```
 
@@ -32,9 +33,14 @@ handoff = dal.get_certified_stream(
 
 | Exception | Condition |
 |---|---|
-| `DALConfigError` | `calendar` missing or invalid before any network call |
+| `DALConfigError` | `calendar` or `timeframe` missing/invalid before any network call |
 | `DALVersionError` | Installed mif-dqf < `dqf_version_target` |
-| `DALHandoffError` | DQF returned VOID, or all sources failed |
+| `DALHandoffError` | DQF VOID/FAIL/UNCERTIFIED, invalid signature (`DQF_SIGNATURE`), or all sources failed |
+
+In DQF 2.1.0, `CRYPTO_247` plus daily (`1D`) bars for `NYSE`, `LSE`, `EURONEXT`,
+`TSE`, `HKEX`, `SSE` and `FOREX_245` are certifiable within their frozen calendar
+tables. Use real exchange sessions for equities; intraday bars or dates outside
+the table return `DQF_UNCERTIFIED`.
 
 ### `DAL.get_diagnostic_stream()`
 
@@ -49,11 +55,13 @@ handoff = dal.get_diagnostic_stream(
     end: str,
     calendar: str,           # required even in diagnostic (DALHandoff invariant)
     dqf_version_target: str = "",
+    timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
 ) -> DALHandoff
 ```
 
-Always returns a `DALHandoff`. Does not raise on DQF WARNING or VOID —
-the DQF result is available in `handoff.dqf_report`.
+Returns a `DALHandoff` on PASS/WARNING. Raises `DALHandoffError` on DQF
+VOID/FAIL/UNCERTIFIED or invalid signature (`DQF_SIGNATURE`); the full result
+is always available in `handoff.dqf_report` when emitted.
 
 ---
 
@@ -107,7 +115,7 @@ Each entry in `source_manifest` is a dict:
 
 ```python
 {
-    "source_id": str,       # "kraken" | "yahoo" | "dukascopy" | "in_memory"
+    "source_id": str,       # "kraken" | "yahoo" | "dukascopy" | "nasdaq-wiki-prices" | "nasdaq-sharadar-sep" | "in_memory"
     "status": str,          # "success" | "partial" | "failed"
     "hash": str,            # SHA-256 of raw bytes from this source
     "fetched_at": datetime, # UTC
@@ -152,7 +160,7 @@ class DALVersionError(DALError):
 class DALHandoffError(DALError):
     """Handoff could not be emitted.
     Attributes:
-        reason: "DQF_VOID" | "ALL_SOURCES_FAILED" | "DQF_UNEXPECTED_STATUS"
+        reason: "DQF_VOID" | "DQF_FAIL" | "DQF_UNCERTIFIED" | "DQF_SIGNATURE" | "ALL_SOURCES_FAILED" | "DQF_UNEXPECTED_STATUS"
         dqf_report: DQFReport | None
         source_failures: list[dict] | None"""
 ```
@@ -187,9 +195,45 @@ from dal.adapters.yahoo import YahooAdapter
 from dal.adapters.dukascopy import DukascopyAdapter
 ```
 
-- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`)
+- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`; daily bars are certifiable with DQF 2.1.0)
 - Requires Node.js and `dukascopy-node` installed globally
 - Detected via `dukascopy-node --help` at runtime; tests skip if absent
+
+### NasdaqDataLinkAdapter
+
+```python
+from dal.adapters import NasdaqDataLinkAdapter
+```
+
+- Daily US equities from `WIKI/PRICES` (free, history ends 2018-03-27) or
+  `SHARADAR/SEP` (subscription required, current data; empty sample without
+  subscription raises an error, never an empty success).
+- One instance reads one table; `source_id` is `nasdaq-wiki-prices` or
+  `nasdaq-sharadar-sep`.
+- Key from `NASDAQ_DATA_LINK_API_KEY` or `~/.nasdaq/data_link_apikey`; sent only
+  in the `X-Api-Token` header, never in URLs, errors, logs, `repr` or manifests.
+- `1D` only; prices adjusted for splits and dividends (for SEP, `closeadj / close`
+  on OHLC; volume split-adjusted only).
+- For Nasdaq-listed stocks, declare `calendar="NYSE"`; the exchange calendar
+  table supplies the sessions and DAL coverage counts sessions, not calendar days.
+- Tests use synthetic responses; real price data is never committed.
+
+```python
+from dal import DAL, DALConfig
+from dal.adapters import NasdaqDataLinkAdapter
+
+source = NasdaqDataLinkAdapter("WIKI/PRICES")  # or "SHARADAR/SEP"
+dal = DAL(DALConfig(), sources=(source,))
+h = dal.get_certified_stream(
+    asset_id="AAPL",
+    source_preference=["nasdaq-wiki-prices"],
+    start="2016-01-04",
+    end="2016-01-08",
+    calendar="NYSE",
+    timeframe="1D",
+    dqf_version_target="2.1.0",
+)
+```
 
 ### InMemorySource
 
@@ -201,7 +245,7 @@ from dal.interfaces.source import FetchRequest
 
 source = InMemorySource({"TEST-USD": df})
 req = FetchRequest(asset_id="TEST-USD", start="2024-01-01",
-                   end="2024-12-31", timeframe="1D", calendar="NYSE")
+                   end="2024-12-31", timeframe="1D")
 result = source.fetch(req)
 ```
 
@@ -230,6 +274,11 @@ Combined data quality score for D-SIG: `0.60 × dqf_mpi + 0.40 × aqi`.
 
 | Value | Market | Trading days |
 |---|---|---|
-| `CRYPTO_247` | Cryptocurrency | 24/7, 365 days |
-| `NYSE` | US equities | Mon–Fri, US holidays excluded |
-| `FOREX_24_5` | Foreign exchange | Mon–Fri, continuous |
+| `CRYPTO_247` | Cryptocurrency | 24/7, 365 days — certifiable |
+| `NYSE` | US equities | daily sessions 2000–2027 — certifiable in `1D` |
+| `LSE` | London equities | daily sessions 2000–2027 — certifiable in `1D` |
+| `EURONEXT` | Paris/Amsterdam/Brussels/Lisbon | daily sessions 2003–2027 — certifiable in `1D` |
+| `TSE` | Tokyo | daily sessions 2000–2027 — certifiable in `1D` |
+| `HKEX` | Hong Kong | daily sessions 2000–2027 — certifiable in `1D` |
+| `SSE` | Shanghai/Shenzhen | daily sessions 2000–2026 — certifiable in `1D` |
+| `FOREX_245` | Foreign exchange | daily 00:00 UTC weekdays, Sunday allowed, Saturday forbidden — certifiable in `1D` |

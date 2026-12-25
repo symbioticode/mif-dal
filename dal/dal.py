@@ -10,7 +10,7 @@ from dqf import DQFConfig, DQFMode
 
 from dal.core.config import DALConfig
 from dal.core.handoff import DALHandoff
-from dal.core.pipeline import assemble_handoff
+from dal.core.pipeline import assemble_handoff, to_dqf_timeframe
 from dal.core.sources import resolve_and_fetch
 from dal.exceptions import DALConfigError
 from dal.interfaces.source import FetchRequest, Source
@@ -38,6 +38,7 @@ class DAL:
         end: str,
         calendar: str,
         dqf_version_target: str,
+        timeframe: str = "1D",
         dqf_config: DQFConfig | None = None,
     ) -> DALHandoff:
         """CERTIFICATION mode — strict, deterministic, reproducible."""
@@ -53,6 +54,7 @@ class DAL:
             start=start,
             end=end,
             calendar=calendar,
+            timeframe=timeframe,
             dqf_mode=DQFMode.CERTIFICATION,
             dqf_version_target=dqf_version_target,
             dqf_config=dqf_config,
@@ -67,6 +69,7 @@ class DAL:
         end: str,
         calendar: str,
         dqf_version_target: str = "",
+        timeframe: str = "1D",
         dqf_config: DQFConfig | None = None,
     ) -> DALHandoff:
         """DIAGNOSTIC mode — exploratory, advisory DQF result."""
@@ -82,6 +85,7 @@ class DAL:
             start=start,
             end=end,
             calendar=calendar,
+            timeframe=timeframe,
             dqf_mode=DQFMode.DIAGNOSTIC,
             dqf_version_target=dqf_version_target,
             dqf_config=dqf_config,
@@ -95,20 +99,28 @@ class DAL:
         start: str,
         end: str,
         calendar: str,
+        timeframe: str,
         dqf_mode: DQFMode,
         dqf_version_target: str,
         dqf_config: DQFConfig | None = None,
     ) -> DALHandoff:
         sources = self._resolve_sources(source_preference)
         self._validate_date_range(start, end)
-        request = FetchRequest(asset_id=asset_id, start=start, end=end)
+        to_dqf_timeframe(timeframe)
+        request = FetchRequest(
+            asset_id=asset_id, start=start, end=end, timeframe=timeframe
+        )
         resolution = resolve_and_fetch(
-            request=request, sources=sources, config=self._config
+            request=request,
+            sources=sources,
+            config=self._config,
+            calendar=calendar,
         )
         return assemble_handoff(
             raw_stream=resolution.raw_stream,
             asset_id=asset_id,
             calendar=calendar,
+            timeframe=request.timeframe,
             dqf_mode=dqf_mode,
             dqf_version_target=dqf_version_target,
             source_manifest=resolution.source_manifest,

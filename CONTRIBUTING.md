@@ -45,7 +45,7 @@ Instances of abusive behavior may be reported to the project maintainers. All co
 **Bug Report Template**:
 ```markdown
 **Environment**:
-- MIF-DAL Version: 0.1.0
+- MIF-DAL Version: 0.3.0
 - Python Version: 3.11
 - OS: NixOS 25.11
 

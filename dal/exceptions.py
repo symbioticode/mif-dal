@@ -14,6 +14,9 @@ if TYPE_CHECKING:
 _VALID_HANDOFF_REASONS: frozenset[str] = frozenset(
     {
         "DQF_VOID",
+        "DQF_FAIL",
+        "DQF_UNCERTIFIED",
+        "DQF_SIGNATURE",
         "DQF_UNEXPECTED_STATUS",
         "ALL_SOURCES_FAILED",
     }
@@ -54,13 +57,17 @@ class DALHandoffError(DALError):
 
     `reason` is one of:
         - "DQF_VOID"              — DQF returned VOID; `dqf_report` is set.
+        - "DQF_FAIL"              — DQF returned FAIL; `dqf_report` is set.
+        - "DQF_UNCERTIFIED"       — DQF returned UNCERTIFIED; `dqf_report` is set.
+        - "DQF_SIGNATURE"         — `dqf_report.verify()` false; `dqf_report` is set.
         - "DQF_UNEXPECTED_STATUS" — DQF returned a status DAL does not
                                     recognize (forward-compat guard);
                                     `dqf_report` is set.
         - "ALL_SOURCES_FAILED"    — every source in preference list failed;
                                     `source_failures` lists each attempt.
 
-    DQF has no `FAIL` status — any CORE check failure produces `VOID`.
+    DQF 2.0 statuses are mapped explicitly: CERTIFIED→PASS, WARNING→WARNING,
+    and VOID/FAIL/UNCERTIFIED/signature failures raise.
     """
 
     def __init__(
