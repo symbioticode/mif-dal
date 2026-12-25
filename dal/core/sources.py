@@ -10,6 +10,8 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pandas as pd
+from dqf.utils.daily_sessions import session_dates
+from dqf.utils.sessions import CALENDAR_END, CALENDAR_START, WEEKDAY_CLOSURES
 
 from dal.core.config import DALConfig
 from dal.exceptions import DALHandoffError
@@ -52,6 +54,7 @@ def resolve_and_fetch(
     sources: tuple[Source, ...],
     config: DALConfig,
     max_retries: int = 3,
+    calendar: str = "",
 ) -> ResolutionResult:
     """Iterate the source preference list, retrying transient failures.
 
@@ -103,7 +106,12 @@ def resolve_and_fetch(
                 total_penalty += _GRAVITY_FALLBACK
             continue
 
-        report = _check_completeness(result.data, request.start, request.end)
+        report = _check_completeness(
+            result.data,
+            request.start,
+            request.end,
+            calendar if request.timeframe == "1D" else "",
+        )
         total_penalty += _coverage_penalty(report)
 
         entry_status = "success" if report.coverage == "FULL" else "partial"
@@ -152,6 +160,8 @@ def _try_source_with_retries(
             return source.fetch(request), retries_used, None
         except SourceFetchError as exc:
             last_error = exc
+            if not exc.retryable:
+                break
     return None, retries_used, last_error
 
 
@@ -169,7 +179,40 @@ def _failure_manifest_entry(
     }
 
 
-def _check_completeness(df: pd.DataFrame, start: str, end: str) -> CompletenessReport:
+def _expected_sessions(start: str, end: str, calendar: str) -> pd.DatetimeIndex | None:
+    """Sessions requested on a tabulated venue or forex, None elsewhere."""
+    days = pd.bdate_range(start, end)
+    if calendar in ("FOREX_245", "FOREX_24_5"):
+        optional = [(d.month, d.day) in ((1, 1), (12, 25)) for d in days]
+        return days[[not o for o in optional]]
+    if calendar not in WEEKDAY_CLOSURES:
+        return None
+    first, last = CALENDAR_START[calendar], CALENDAR_END[calendar]
+    if pd.Timestamp(start) < pd.Timestamp(first) or pd.Timestamp(end) > pd.Timestamp(
+        last
+    ):
+        return None
+    closed = pd.to_datetime(WEEKDAY_CLOSURES[calendar].split(), format="%Y%m%d")
+    return days.difference(closed)
+
+
+def _check_completeness(
+    df: pd.DataFrame, start: str, end: str, calendar: str = ""
+) -> CompletenessReport:
+    expected = _expected_sessions(start, end, calendar)
+    if expected is not None and len(expected) and not df.empty:
+        name = "FOREX_245" if calendar.startswith("FOREX") else calendar
+        dates = session_dates(pd.DatetimeIndex(df.index), name)
+        before = int((expected < dates.min()).sum())
+        after = int((expected > dates.max()).sum())
+        if before + after == 0:
+            coverage = "FULL"
+        elif 1 - (before + after) / len(expected) < _DEGRADED_RATIO_THRESHOLD:
+            coverage = "DEGRADED"
+        else:
+            coverage = "PARTIAL"
+        return CompletenessReport(coverage, before + after, before > 0, after > 0)
+
     req_start = pd.Timestamp(start, tz="UTC")
     req_end = pd.Timestamp(end, tz="UTC")
     requested_days = max(1, (req_end - req_start).days + 1)

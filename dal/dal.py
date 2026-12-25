@@ -111,7 +111,10 @@ class DAL:
             asset_id=asset_id, start=start, end=end, timeframe=timeframe
         )
         resolution = resolve_and_fetch(
-            request=request, sources=sources, config=self._config
+            request=request,
+            sources=sources,
+            config=self._config,
+            calendar=calendar,
         )
         return assemble_handoff(
             raw_stream=resolution.raw_stream,

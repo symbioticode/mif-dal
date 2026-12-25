@@ -1,42 +1,43 @@
-"""Six end-to-end cases against DQF 2.0.0 via the public DAL API."""
+"""End-to-end cases against DQF 2.1.0 via the public DAL API."""
 
 from __future__ import annotations
 
 import pandas as pd
 import pytest
+from dqf.utils.sessions import WEEKDAY_CLOSURES
 
 from dal import DAL, DALConfig, DALHandoffError
 from dal.adapters.in_memory import InMemorySource
 
+VENUES = ("NYSE", "LSE", "EURONEXT", "TSE", "HKEX", "SSE")
 
-def _daily(start: str = "2024-01-01", periods: int = 20) -> pd.DataFrame:
-    dates = pd.date_range(start, periods=periods, freq="D", tz="UTC")
-    close = [100.0 + i for i in range(periods)]
+
+def _frame(dates: pd.DatetimeIndex) -> pd.DataFrame:
+    close = [100.0 + i for i in range(len(dates))]
     return pd.DataFrame(
         {
             "open": close,
             "high": [x + 1 for x in close],
             "low": [x - 1 for x in close],
             "close": close,
-            "volume": [1000.0] * periods,
+            "volume": [1000.0] * len(dates),
         },
         index=dates,
     )
+
+
+def _daily(start: str = "2024-01-01", periods: int = 20) -> pd.DataFrame:
+    return _frame(pd.date_range(start, periods=periods, freq="D", tz="UTC"))
 
 
 def _weekdays(start: str = "2024-01-02", periods: int = 20) -> pd.DataFrame:
-    dates = pd.bdate_range(start, periods=periods, tz="UTC")
-    close = [100.0 + i for i in range(periods)]
-    return pd.DataFrame(
-        {
-            "open": close,
-            "high": [x + 1 for x in close],
-            "low": [x - 1 for x in close],
-            "close": close,
-            "volume": [1000.0] * periods,
-        },
-        index=dates,
-    )
+    return _frame(pd.bdate_range(start, periods=periods, tz="UTC"))
+
+
+def _sessions(calendar: str) -> pd.DatetimeIndex:
+    days = pd.bdate_range("2024-01-01", "2024-12-31")
+    closed = pd.to_datetime(WEEKDAY_CLOSURES[calendar].split(), format="%Y%m%d")
+    return days.difference(closed).tz_localize("UTC")
 
 
 def _dal(df: pd.DataFrame, asset: str = "X") -> DAL:
@@ -51,7 +52,7 @@ def _certified(dal: DAL, *, calendar: str, start: str, end: str, timeframe: str 
         end=end,
         calendar=calendar,
         timeframe=timeframe,
-        dqf_version_target="2.0.0",
+        dqf_version_target="2.1.0",
     )
 
 
@@ -106,7 +107,7 @@ def test_six_frozen_bars_diagnostic_is_dqf_fail() -> None:
     assert exc.value.reason == "DQF_FAIL"
 
 
-def test_nyse_weekdays_certification_is_dqf_uncertified() -> None:
+def test_nyse_weekdays_with_holidays_is_dqf_void() -> None:
     with pytest.raises(DALHandoffError) as exc:
         _certified(
             _dal(_weekdays()),
@@ -114,7 +115,69 @@ def test_nyse_weekdays_certification_is_dqf_uncertified() -> None:
             start="2024-01-01",
             end="2024-02-28",
         )
+    assert exc.value.reason == "DQF_VOID"
+
+
+def test_nyse_real_sessions_is_pass_certified() -> None:
+    h = _certified(
+        _dal(_frame(_sessions("NYSE"))),
+        calendar="NYSE",
+        start="2024-01-01",
+        end="2024-12-31",
+    )
+    assert h.dqf_status == "PASS"
+    assert h.dqf_report.is_certified is True
+    assert h.coverage == "FULL"
+
+
+def test_nyse_missing_session_is_dqf_void() -> None:
+    dates = _sessions("NYSE")
+    with pytest.raises(DALHandoffError) as exc:
+        _certified(
+            _dal(_frame(dates.delete(20))),
+            calendar="NYSE",
+            start="2024-01-01",
+            end="2024-12-31",
+        )
+    assert exc.value.reason == "DQF_VOID"
+
+
+def test_nyse_hourly_is_dqf_uncertified() -> None:
+    with pytest.raises(DALHandoffError) as exc:
+        _certified(
+            _dal(_frame(_sessions("NYSE"))),
+            calendar="NYSE",
+            start="2024-01-01",
+            end="2024-12-31",
+            timeframe="1H",
+        )
     assert exc.value.reason == "DQF_UNCERTIFIED"
+
+
+def test_forex_daily_healthy_is_pass_certified() -> None:
+    dates = pd.bdate_range("2024-01-01", "2024-12-31", tz="UTC")
+    h = _certified(
+        _dal(_frame(dates)),
+        calendar="FOREX_245",
+        start="2024-01-01",
+        end="2024-12-31",
+    )
+    assert h.dqf_status == "PASS"
+    assert h.dqf_report.is_certified is True
+    assert h.coverage == "FULL"
+
+
+@pytest.mark.parametrize("venue", VENUES)
+def test_venue_real_sessions_is_pass_full(venue: str) -> None:
+    h = _certified(
+        _dal(_frame(_sessions(venue))),
+        calendar=venue,
+        start="2024-01-01",
+        end="2024-12-31",
+    )
+    assert h.dqf_status == "PASS"
+    assert h.dqf_report.is_certified is True
+    assert h.coverage == "FULL"
 
 
 def test_nyse_with_weekends_certification_is_dqf_void() -> None:
