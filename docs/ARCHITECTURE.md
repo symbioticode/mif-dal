@@ -39,7 +39,7 @@ Caller
     [S4] DQF Gate                          [CORE]
           │  mif-dqf validates OHLCV physics, calendar, gaps
           │  verify() false → DALHandoffError(reason="DQF_SIGNATURE") (first)
-          │  CERTIFIED → dqf_status="PASS" (CRYPTO_247 only)
+          │  CERTIFIED → dqf_status="PASS" (CRYPTO_247 or daily venue/forex)
           │  WARNING   → dqf_status="WARNING" (emitted with flag)
           │  FAIL      → DALHandoffError(reason="DQF_FAIL")
           │  UNCERTIFIED → DALHandoffError(reason="DQF_UNCERTIFIED")
@@ -74,9 +74,10 @@ Atomicity: either a complete handoff, or an exception. No intermediate state.
 ### D-DAL-005 — DQF 2.0 statuses → DAL mapping.
 `verify()` false → `DQF_SIGNATURE` (checked first); `VOID` → `DQF_VOID`;
 `FAIL` → `DQF_FAIL`; `UNCERTIFIED` → `DQF_UNCERTIFIED`; the exception carries
-`dqf_report`. `CERTIFIED` → `dqf_status="PASS"` only for `CRYPTO_247`;
-`WARNING` is emitted with `dqf_status="WARNING"`. Equities/forex
-(including Dukascopy forex majors) use `get_diagnostic_stream()`.
+`dqf_report`. `CERTIFIED` → `dqf_status="PASS"` for `CRYPTO_247` or daily
+(`1D`) tabulated venues/forex within their calendar table; `WARNING` is emitted
+with `dqf_status="WARNING"`. Intraday venue/forex or out-of-table dates return
+`DQF_UNCERTIFIED`.
 
 ### D-DAL-006 — assembly_hash anchored on raw data
 Hash computed **before** calendar alignment, before forward-fill, before
@@ -90,6 +91,13 @@ assembly_hash = hashlib.sha256(raw_bytes).hexdigest()
 
 If a fallback source is used, the hash differs for the same asset/range.
 This is intentional — two sources are two different facts.
+
+### D-DAL-009 — coverage in sessions, explicit retryability
+For daily tabulated venues and `FOREX_245`, completeness (`FULL`/`PARTIAL`/
+`DEGRADED` and `truncated_days`) is counted against exchange sessions, not civil
+days; crypto keeps the civil-day rule. `SourceFetchError(..., retryable=False)`
+stops retries immediately (e.g. definitive HTTP 4xx, missing key, invalid input),
+while transient errors (HTTP 5xx / network) are retried.
 
 ### D-DAL-007 — one asset per call
 DAL assembles one stream at a time. Multi-asset composition is the caller's

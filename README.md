@@ -57,7 +57,7 @@ from available sources for this asset and date range?"*
 pip install mif-dal
 ```
 
-Requires Python 3.11+ and `mif-dqf >= 2.0.0, < 3.0.0` (installed automatically).
+Requires Python 3.11+ and `mif-dqf >= 2.1.0, < 3.0.0` (installed automatically).
 
 ### Optional: Dukascopy adapter
 
@@ -86,7 +86,7 @@ h_paxg = dal.get_certified_stream(
     end="2024-12-31",
     calendar="CRYPTO_247",
     timeframe="1D",
-    dqf_version_target="2.0.0",
+    dqf_version_target="2.1.0",
 )
 
 h_btc = dal.get_certified_stream(
@@ -96,7 +96,7 @@ h_btc = dal.get_certified_stream(
     end="2024-12-31",
     calendar="CRYPTO_247",
     timeframe="1D",
-    dqf_version_target="2.0.0",
+    dqf_version_target="2.1.0",
 )
 
 # Caller constructs the ratio
@@ -108,11 +108,11 @@ print(f"Hash PAXG  : {h_paxg.assembly_hash[:16]}...")
 print(f"Hash BTC   : {h_btc.assembly_hash[:16]}...")
 ```
 
-> **Certifiable calendar only:** a `get_certified_stream()` handoff can only be
-> `PASS` with `calendar="CRYPTO_247"`. Equities (`NYSE`) and forex (`FOREX_245`,
-> including the Dukascopy forex majors `EUR-USD`, `GBP-USD`, `USD-JPY`,
-> `USD-CHF`, `AUD-USD`) are valid for validation but must go through
-> `get_diagnostic_stream()`; certification raises `DQF_UNCERTIFIED`.
+> **Certifiable calendars (DQF 2.1.0):** daily (`1D`) bars for `NYSE`, `LSE`,
+> `EURONEXT`, `TSE`, `HKEX`, `SSE`, `FOREX_245` (including the Dukascopy forex
+> majors) and `CRYPTO_247` can be `PASS` and certified. Use real exchange
+> sessions for equities; intraday bars of those venues or dates outside the
+> frozen DQF calendar table return `DQF_UNCERTIFIED`.
 
 ### Diagnostic mode (exploratory, no version enforcement)
 
@@ -138,7 +138,7 @@ Every successful call returns a `DALHandoff` — a frozen dataclass with 15 fiel
 |---|---|---|
 | `stream` | `pd.DataFrame` | OHLCV, UTC DatetimeIndex, no NaN, sorted ascending |
 | `asset_id` | `str` | e.g. `"PAXG-USD"` |
-| `calendar` | `str` | Declared calendar; only `CRYPTO_247` is certifiable (`NYSE`/`FOREX_245` use diagnostic mode) |
+| `calendar` | `str` | Declared calendar; `CRYPTO_247` and daily (`1D`) `NYSE`/`LSE`/`EURONEXT`/`TSE`/`HKEX`/`SSE`/`FOREX_245` are certifiable |
 | `assembly_hash` | `str` | SHA-256 of raw bytes before any transformation |
 | `handoff_timestamp` | `datetime` | UTC emission time |
 | `dal_version` | `str` | mif-dal package version |
@@ -180,7 +180,39 @@ as a `dimensions` entry in a D-SIG signal.
 | Kraken | `KrakenAdapter` | Crypto pairs | Data available ~last 12 months |
 | Yahoo Finance | `YahooAdapter` | Equities, ETFs, Crypto | Broad coverage, variable quality |
 | Dukascopy | `DukascopyAdapter` | Forex, Crypto | Requires `dukascopy-node` |
+| Nasdaq Data Link | `NasdaqDataLinkAdapter` | US equities | Daily only; WIKI/PRICES free until 2018-03-27, SHARADAR/SEP on subscription |
 | In-memory | `InMemorySource` | Any | Testing and research |
+
+### Nasdaq Data Link adapter (daily US equities)
+
+`WIKI/PRICES` is free and ends on 27 March 2018; `SHARADAR/SEP` requires a
+subscription and covers current data (an account without it sees an empty sample,
+which is an error, never an empty success). One adapter instance reads one table;
+use `calendar="NYSE"` for Nasdaq-listed stocks (same sessions as NYSE).
+
+```python
+from dal import DAL, DALConfig
+from dal.adapters import NasdaqDataLinkAdapter
+
+# Key: NASDAQ_DATA_LINK_API_KEY, or ~/.nasdaq/data_link_apikey
+# The key is sent only in the X-Api-Token header (never in URL/log/repr/manifest).
+source = NasdaqDataLinkAdapter("WIKI/PRICES")  # or "SHARADAR/SEP"
+dal = DAL(DALConfig(), sources=(source,))
+h = dal.get_certified_stream(
+    asset_id="AAPL",
+    source_preference=["nasdaq-wiki-prices"],
+    start="2016-01-04",
+    end="2016-01-08",
+    calendar="NYSE",
+    timeframe="1D",
+    dqf_version_target="2.1.0",
+)
+```
+
+Prices are adjusted for splits and dividends like `YahooAdapter` (SEP uses
+`closeadj / close` on the four prices; volume only split-adjusted). No real
+Nasdaq/Sharadar prices are stored in this repository; tests use invented
+responses, and the real smoke test is marked `network` and skipped without a key.
 
 ---
 
