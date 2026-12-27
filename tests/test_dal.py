@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 import pytest
+from dqf import DQFConfig, DQFMode
 
 from dal import (
     DAL,
@@ -105,6 +106,48 @@ class TestCertifiedStream:
                 calendar="CRYPTO_247",
                 dqf_version_target="99.0.0",
             )
+
+
+class TestDQFConfigMode:
+    """dqf_config sets thresholds; it cannot change the mode of the method."""
+
+    @pytest.mark.parametrize(
+        ("method", "mode"),
+        [
+            ("get_certified_stream", DQFMode.DIAGNOSTIC),
+            ("get_diagnostic_stream", DQFMode.CERTIFICATION),
+        ],
+    )
+    def test_other_mode_raises(self, dal: DAL, method: str, mode: DQFMode) -> None:
+        with pytest.raises(DALConfigError, match="dqf_config"):
+            getattr(dal, method)(
+                asset_id="BTC-USD",
+                source_preference=["kraken"],
+                start="2024-01-01",
+                end="2024-01-30",
+                calendar="CRYPTO_247",
+                dqf_version_target="1.2.0",
+                dqf_config=DQFConfig(mode=mode),
+            )
+
+    @pytest.mark.parametrize(
+        ("method", "mode"),
+        [
+            ("get_certified_stream", DQFMode.CERTIFICATION),
+            ("get_diagnostic_stream", DQFMode.DIAGNOSTIC),
+        ],
+    )
+    def test_same_mode_is_accepted(self, dal: DAL, method: str, mode: DQFMode) -> None:
+        h = getattr(dal, method)(
+            asset_id="BTC-USD",
+            source_preference=["kraken"],
+            start="2024-01-01",
+            end="2024-01-30",
+            calendar="CRYPTO_247",
+            dqf_version_target="1.2.0",
+            dqf_config=DQFConfig(mode=mode, c4_warn_threshold=1),
+        )
+        assert h.dqf_report.mode == mode.value
 
 
 class TestDiagnosticStream:

@@ -104,6 +104,11 @@ class DAL:
         dqf_version_target: str,
         dqf_config: DQFConfig | None = None,
     ) -> DALHandoff:
+        if dqf_config is not None and dqf_config.mode != dqf_mode:
+            raise DALConfigError(
+                f"dqf_config mode is {dqf_config.mode.value}, "
+                f"but this method runs in {dqf_mode.value} mode"
+            )
         sources = self._resolve_sources(source_preference)
         self._validate_date_range(start, end)
         to_dqf_timeframe(timeframe)

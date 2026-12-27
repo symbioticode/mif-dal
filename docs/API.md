@@ -26,7 +26,7 @@ handoff = dal.get_certified_stream(
     calendar: str,           # mandatory, see Calendars
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
     dqf_version_target: str, # minimum mif-dqf version, e.g. "3.0.0"
-    dqf_config: DQFConfig | None = None,  # thresholds; mode must be CERTIFICATION, not enforced yet
+    dqf_config: DQFConfig | None = None,  # thresholds; mode must be CERTIFICATION
 ) -> DALHandoff
 ```
 
@@ -57,7 +57,7 @@ handoff = dal.get_diagnostic_stream(
     calendar: str,           # required even in diagnostic (DALHandoff invariant)
     dqf_version_target: str = "",
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
-    dqf_config: DQFConfig | None = None,
+    dqf_config: DQFConfig | None = None,  # thresholds; mode must be DIAGNOSTIC
 ) -> DALHandoff
 ```
 

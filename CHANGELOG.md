@@ -4,6 +4,11 @@ All notable changes to mif-dal are documented here.
 
 ## [Unreleased]
 
+### Fixed
+- `dqf_config` can no longer change the mode of the method called (#26).
+  `get_certified_stream` with a DIAGNOSTIC config returned `PASS` for data that
+  cannot be certified. A different mode now raises `DALConfigError`.
+
 ### Changed
 - Documents corrected after an independent check: order of the steps, incomplete
   sources, quote currencies, `dqf_config`, troubleshooting commands.
