@@ -249,7 +249,8 @@ def _a22():
     from dqf import canonical_hash
 
     def _hash(df):
-        return canonical_hash(df)
+        dates = pd.date_range("2024-01-01", periods=len(df), tz="UTC")
+        return canonical_hash(df.set_index(dates))
 
     df1 = pd.DataFrame({"open": [1.0], "close": [2.0]})
     df2 = pd.DataFrame({"open": [1.0], "close": [2.0]})
@@ -265,7 +266,8 @@ def _a23():
     from dqf import canonical_hash
 
     def _hash(df):
-        return canonical_hash(df)
+        dates = pd.date_range("2024-01-01", periods=len(df), tz="UTC")
+        return canonical_hash(df.set_index(dates))
 
     df1 = pd.DataFrame({"open": [1.0]})
     df2 = pd.DataFrame({"open": [2.0]})
