@@ -24,7 +24,9 @@ handoffs are no longer comparable.
   unadjusted `requests` fallback stays limited to crypto.
 - `BinanceAdapter`, `BitfinexAdapter` and `compare_streams` (#21).
 - Dukascopy: `NZD-USD`, `USD-CAD`, `XAU-USD`, `XAG-USD`.
-- `mif-dqf` 3.x is accepted.
+
+### Changed
+- Require `mif-dqf>=3.0.0,<4.0.0`.
 
 ## [0.3.0] — 2026-12-24
 

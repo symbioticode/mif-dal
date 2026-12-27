@@ -1,9 +1,8 @@
 # MIF-DAL — Data Abstraction Layer
 
 [![Tests](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/pypi/v/mif-dal)](https://pypi.org/project/mif-dal/)
-[![Python](https://img.shields.io/pypi/pyversions/mif-dal)](https://pypi.org/project/mif-dal/)
-[![License](https://img.shields.io/pypi/l/mif-dal)](https://github.com/symbioticode/mif-dal/blob/main/LICENSE)
+
+[PyPI](https://pypi.org/project/mif-dal/) | Python 3.11+ | [MIT license](https://github.com/symbioticode/mif-dal/blob/main/LICENSE) | [Changelog](https://github.com/symbioticode/mif-dal/blob/main/CHANGELOG.md)
 
 **mif-dal** is the data assembly layer of the [MIF ecosystem](#the-mif-ecosystem).
 It fetches OHLCV market data from external sources, certifies it through
@@ -57,7 +56,7 @@ from available sources for this asset and date range?"*
 pip install mif-dal
 ```
 
-Requires Python 3.11+ and `mif-dqf >= 2.1.0, < 3.0.0` (installed automatically).
+Requires Python 3.11+ and `mif-dqf >= 3.0.0, < 4.0.0` (installed automatically).
 
 ### Optional: Dukascopy adapter
 
@@ -86,7 +85,7 @@ h_paxg = dal.get_certified_stream(
     end="2024-12-31",
     calendar="CRYPTO_247",
     timeframe="1D",
-    dqf_version_target="2.1.0",
+    dqf_version_target="3.0.0",
 )
 
 h_btc = dal.get_certified_stream(
@@ -96,7 +95,7 @@ h_btc = dal.get_certified_stream(
     end="2024-12-31",
     calendar="CRYPTO_247",
     timeframe="1D",
-    dqf_version_target="2.1.0",
+    dqf_version_target="3.0.0",
 )
 
 # Caller constructs the ratio
@@ -108,7 +107,7 @@ print(f"Hash PAXG  : {h_paxg.assembly_hash[:16]}...")
 print(f"Hash BTC   : {h_btc.assembly_hash[:16]}...")
 ```
 
-> **Certifiable calendars (DQF 2.1.0):** daily (`1D`) bars for `NYSE`, `LSE`,
+> **Certifiable calendars (DQF 3.0.0):** daily (`1D`) bars for `NYSE`, `LSE`,
 > `EURONEXT`, `TSE`, `HKEX`, `SSE`, `FOREX_245` (including the Dukascopy forex
 > majors) and `CRYPTO_247` can be `PASS` and certified. Use real exchange
 > sessions for equities; intraday bars of those venues or dates outside the
@@ -221,7 +220,7 @@ h = dal.get_certified_stream(
     end="2016-01-08",
     calendar="NYSE",
     timeframe="1D",
-    dqf_version_target="2.1.0",
+    dqf_version_target="3.0.0",
 )
 ```
 

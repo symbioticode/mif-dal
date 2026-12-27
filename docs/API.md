@@ -25,7 +25,7 @@ handoff = dal.get_certified_stream(
     end: str,                # "YYYY-MM-DD"
     calendar: str,           # mandatory — "CRYPTO_247" (certifiable) | "NYSE" | "LSE" | "EURONEXT" | "FOREX_245"
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
-    dqf_version_target: str, # minimum mif-dqf version, e.g. "2.1.0"
+    dqf_version_target: str, # minimum mif-dqf version, e.g. "3.0.0"
 ) -> DALHandoff
 ```
 
@@ -37,7 +37,7 @@ handoff = dal.get_certified_stream(
 | `DALVersionError` | Installed mif-dqf < `dqf_version_target` |
 | `DALHandoffError` | DQF VOID/FAIL/UNCERTIFIED, invalid signature (`DQF_SIGNATURE`), or all sources failed |
 
-In DQF 2.1.0, `CRYPTO_247` plus daily (`1D`) bars for `NYSE`, `LSE`, `EURONEXT`,
+In DQF 3.0.0, `CRYPTO_247` plus daily (`1D`) bars for `NYSE`, `LSE`, `EURONEXT`,
 `TSE`, `HKEX`, `SSE` and `FOREX_245` are certifiable within their frozen calendar
 tables. Use real exchange sessions for equities; intraday bars or dates outside
 the table return `DQF_UNCERTIFIED`.
@@ -243,7 +243,7 @@ h = dal.get_certified_stream(
     end="2016-01-08",
     calendar="NYSE",
     timeframe="1D",
-    dqf_version_target="2.1.0",
+    dqf_version_target="3.0.0",
 )
 ```
 
