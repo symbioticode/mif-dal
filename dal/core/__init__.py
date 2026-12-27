@@ -1,4 +1,4 @@
-"""DAL core — handoff, assembler, utils."""
+"""DAL core — handoff, pipeline, sources, comparison."""
 
 from dal.core.config import DALConfig
 from dal.core.handoff import DALHandoff

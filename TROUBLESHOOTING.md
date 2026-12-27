@@ -20,8 +20,8 @@ start = (date.today() - timedelta(days=330)).isoformat()
 
 ## PAXG-USD unavailable on Kraken (regional restriction)
 
-**Symptom:** `KrakenAdapter.fetch("PAXG-USD")` returns `status='failed'`
-despite valid date range.
+**Symptom:** a `PAXG-USD` request to `KrakenAdapter` returns `status='failed'`
+despite a valid date range.
 
 **Cause:** PAXG-USD trading is blocked for users in certain regions
 (including Canada) on Kraken. This is a Kraken policy, not a mif-dal bug.
@@ -43,7 +43,7 @@ h = dal.get_certified_stream(
 **Symptom:**
 
 ```
-DukascopyAdapter: dukascopy-node not available — skipping
+dukascopy: Node.js (npx) and dukascopy-node are required and were not found
 ```
 
 or tests marked as skipped with `skip_if_no_dukascopy`.
@@ -111,7 +111,7 @@ pytest tests/ -q --tb=short
 # instead of: pytest tests/ --cov=dal
 ```
 
-The adversarial suite (`scripts/validate_dal_state.py --full`) does not
+The adversarial suite (`scripts/adversarial_dal_check_p3.py`) does not
 require coverage and is the primary quality gate.
 
 ---
@@ -162,7 +162,7 @@ are the mandatory checks.
 
 ---
 
-## verify_install.py: DAL(config) raises TypeError
+## DAL(config) raises TypeError
 
 **Symptom:**
 
@@ -170,10 +170,9 @@ are the mandatory checks.
 TypeError: DAL.__init__() missing 1 required positional argument: 'sources'
 ```
 
-**Cause:** `DAL.__init__` requires explicit `sources` in the 0.3 line.
-`verify_install.py` must pass sources explicitly.
+**Cause:** `DAL.__init__` requires explicit `sources` since 0.3.
 
-**Fix:** See `scripts/test_install.py` for the corrected version.
+**Fix:** `DAL(config, sources=(YahooAdapter(),))`.
 
 ---
 

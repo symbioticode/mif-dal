@@ -26,6 +26,7 @@ handoff = dal.get_certified_stream(
     calendar: str,           # mandatory, see Calendars
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
     dqf_version_target: str, # minimum mif-dqf version, e.g. "3.0.0"
+    dqf_config: DQFConfig | None = None,  # thresholds; mode must be CERTIFICATION, not enforced yet
 ) -> DALHandoff
 ```
 
@@ -56,6 +57,7 @@ handoff = dal.get_diagnostic_stream(
     calendar: str,           # required even in diagnostic (DALHandoff invariant)
     dqf_version_target: str = "",
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
+    dqf_config: DQFConfig | None = None,
 ) -> DALHandoff
 ```
 
@@ -199,8 +201,8 @@ from dal.adapters.yahoo import YahooAdapter
 from dal.adapters import BinanceAdapter, BitfinexAdapter
 ```
 
-- Full crypto history, no key. Binance quotes in USDT (`BTC-USDT`), Bitfinex in
-  US dollars (`BTC-USD`, `XAUT-USD`)
+- Full crypto history, no key. Binance quotes in USDT, USDC, FDUSD, BTC, ETH,
+  BNB or EUR (`BTC-USDT`), Bitfinex in US dollars (`BTC-USD`, `XAUT-USD`)
 - Exchange outages leave real gaps: certify long intraday periods month by month
 
 ### DukascopyAdapter
