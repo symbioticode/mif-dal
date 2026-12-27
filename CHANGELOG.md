@@ -2,10 +2,11 @@
 
 All notable changes to mif-dal are documented here.
 
-## [Unreleased]
+## [0.4.0] — 2026-12-27
 
-`assembly_hash` changes for every stream: under the versioning policy, prior
-handoffs are no longer comparable.
+`assembly_hash` changes for every stream: handoffs from 0.3.0 and earlier are no
+longer comparable. The versioning policy calls this a major change; the number
+stays below 1.0.0 because the package is still alpha.
 
 ### Fixed
 - `assembly_hash` is `mif-hash-v2`, computed on values instead of Parquet bytes.
