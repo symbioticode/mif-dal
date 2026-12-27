@@ -253,13 +253,13 @@ h = dal.get_certified_stream(
 
 ### InMemorySource
 
-For testing and research — pass a dict of DataFrames:
+For testing and research — pass a source name and a dict of DataFrames:
 
 ```python
 from dal.adapters.in_memory import InMemorySource
 from dal.interfaces.source import FetchRequest
 
-source = InMemorySource({"TEST-USD": df})
+source = InMemorySource("in_memory", {"TEST-USD": df})
 req = FetchRequest(asset_id="TEST-USD", start="2024-01-01",
                    end="2024-12-31", timeframe="1D")
 result = source.fetch(req)

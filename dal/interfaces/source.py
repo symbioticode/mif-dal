@@ -27,7 +27,7 @@ class FetchResult:
     status: str  # "success" | "partial" | "failed"
     rows: int
     fetched_at: datetime
-    hash: str  # SHA-256 of raw bytes from THIS source (per-source provenance)
+    hash: str  # SHA-256 of this source's response, or of its values
     timeframe: str
     # Adapter cannot know its own rank in the fallback chain;
     # the resolver sets this authoritatively in the source manifest.

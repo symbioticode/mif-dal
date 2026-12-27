@@ -1,7 +1,7 @@
 """DALHandoff — immutable transfer object from MIF-DAL to its callers.
 
 Spec: docs/DAL_SPECIFICATION_v1.0.md Section 5
-Decisions: D-DAL-002 (single transfer object), D-DAL-006 (raw-bytes hash),
+Decisions: D-DAL-002 (single transfer object), D-DAL-006 (hash of the values received),
            D-DAL-007 (one asset per handoff)
 """
 
