@@ -34,7 +34,7 @@ certification (→ MIF-Core), OOS validation (→ QS-MÉTIS, QAAF Studio only).
 
 **One asset per call** (D-DAL-007, CLOSED): DAL assembles one stream
 at a time. Multi-asset composition — including ratio construction — is
-the caller's responsibility. MIF-Core builds `SignalData` from two
+the caller's responsibility. The caller builds it from two
 separate `DALHandoff` objects.
 
 DAL is published as an **independent Python package** (`mif-dal`).
@@ -99,8 +99,11 @@ DAL resolves which source to use from a declared preference list
   `fallback_triggered = false`, recorded in `source_manifest`.
 - **Primary source fails or returns incomplete data**: DAL attempts
   the next source. `fallback_triggered = true` recorded per entry.
+  **Not implemented for incomplete data in 0.4.0**: a source that returns an
+  incomplete range is kept, and only a failure triggers the fallback
+  (issue #27, decision needed).
 - **All sources fail**: raises `DALHandoffError` with the full
-  failure chain (each source, its error, its timestamp).
+  failure chain (each source, its error, its number of retries).
 
 Each `source_manifest` entry records:
 
@@ -183,7 +186,7 @@ at the boundary so `DALHandoff.dqf_status ∈ {PASS, WARNING}`.
 | DQF `overall_status` | DAL behavior |
 |----------------------|--------------|
 | `CERTIFIED` | Emit `DALHandoff(dqf_status="PASS")` |
-| `WARNING`   | Emit `DALHandoff(dqf_status="WARNING")`. Log warning with MPI score and check details. |
+| `WARNING`   | Emit `DALHandoff(dqf_status="WARNING")`. The MPI and the check details are in `dqf_report`; nothing is logged. |
 | `VOID`      | Raise `DALHandoffError(reason="DQF_VOID", dqf_report=report)` |
 | `UNCERTIFIED` | Raise `DALHandoffError(reason="DQF_UNCERTIFIED", dqf_report=report)` |
 | `FAIL`      | Raise `DALHandoffError(reason="DQF_FAIL", dqf_report=report)` |
@@ -452,7 +455,7 @@ Do not implement them.
 |-----------|--------|-------------|
 | `DataManager.load_pair()` | Computed ratio, lost USD series | Two `get_certified_stream()` calls per asset |
 | `IntelligentCache` with `pickle` | Non-deterministic serialization breaks hash | `mif-hash-v2` on values; no cache |
-| `UnifiedDataManager` with 5+ sources | Implicit source selection, no fallback log | Explicit `source_preference` list in `DALConfig` |
+| `UnifiedDataManager` with 5+ sources | Implicit source selection, no fallback log | Explicit `source_preference` argument of each call |
 | Calendar auto-detection in CERTIFICATION | Non-deterministic, inherited from DQF CORE | Mandatory `calendar` parameter |
 | `DataAbstractionLayer.get_pair_data()` | Coupled two assets in one call | Two separate `get_certified_stream()` calls (D-DAL-007) |
 | `get_certified_streams(also_fetch=[...])` | Multi-asset complexity, atomicity issues | Two separate calls (D-DAL-007) |
@@ -466,8 +469,7 @@ The following are explicitly out of DAL scope:
 - Statistical sanity checks (extreme returns, zero-volume days,
   volatility spikes) — market probability questions, not physical validity
 - Pair compatibility assessment — QS-PAF's responsibility in QAAF Studio
-- Cross-asset consistency validation — MIF-Core `SignalData` invariants
-- `SignalData` construction — MIF-Core caller responsibility
+- Cross-asset consistency validation and pair construction — caller responsibility
 
 ---
 
@@ -475,7 +477,7 @@ The following are explicitly out of DAL scope:
 
 | ID | Description | Target | Condition |
 |----|-------------|--------|-----------|
-| TD-005 | `assembly_hash` differs when fallback source is used for same asset/range | mif-dal v0.2.0 | Only if automatic fallback is implemented; for v0.1 fallback is manual |
+| TD-005 | `assembly_hash` differs when fallback source is used for same asset/range | None | Expected: two sources are two different facts. Automatic fallback exists; `source_manifest` names the source used |
 | AM-002 | Verify PyPI namespace collision before first release | Pre-release | Run `pip index versions dal` and `pip index versions mif-dal` |
 
 ---
