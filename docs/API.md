@@ -23,7 +23,7 @@ handoff = dal.get_certified_stream(
     source_preference: list[str],
     start: str,              # "YYYY-MM-DD"
     end: str,                # "YYYY-MM-DD"
-    calendar: str,           # mandatory — "CRYPTO_247" (certifiable) | "NYSE" | "LSE" | "EURONEXT" | "FOREX_245"
+    calendar: str,           # mandatory, see Calendars
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
     dqf_version_target: str, # minimum mif-dqf version, e.g. "3.0.0"
 ) -> DALHandoff
@@ -71,10 +71,13 @@ is always available in `handoff.dqf_report` when emitted.
 from dal import DALConfig
 
 config = DALConfig(
-    cache_dir: str = ".dal_cache",   # local cache directory (optional)
-    request_timeout: int = 30,       # seconds per source request
+    cache_dir: str | None = None,
+    request_timeout: int = 30,
 )
 ```
+
+Both values are validated but not used yet: there is no cache, and each adapter
+keeps its own timeout.
 
 ---
 
@@ -88,7 +91,7 @@ class DALHandoff:
     stream: pd.DataFrame        # OHLCV, UTC DatetimeIndex, no NaN, sorted asc
     asset_id: str
     calendar: str
-    assembly_hash: str          # SHA-256 hex (64 chars) of raw bytes
+    assembly_hash: str          # SHA-256 hex (64 chars) of the values received
     handoff_timestamp: datetime # UTC
     dal_version: str
     source_manifest: tuple      # tuple[dict] — immutable, see schema below
@@ -106,7 +109,7 @@ class DALHandoff:
 
 - `DatetimeIndex`, timezone-aware UTC
 - Columns: `open`, `high`, `low`, `close`, `volume` (all `float64`)
-- No `NaN` values (mif-dqf has cleaned)
+- No `NaN` values: mif-dqf refuses them, it does not repair them
 - Sorted ascending, no duplicate index entries
 
 ### `source_manifest` schema
@@ -117,7 +120,7 @@ Each entry in `source_manifest` is a dict:
 {
     "source_id": str,       # "kraken" | "yahoo" | "dukascopy" | "nasdaq-wiki-prices" | "nasdaq-sharadar-sep" | "in_memory"
     "status": str,          # "success" | "partial" | "failed"
-    "hash": str,            # SHA-256 of raw bytes from this source
+    "hash": str,            # SHA-256 of this source's response, or of its values
     "fetched_at": datetime, # UTC
     "rows": int,
     "timeframe": str,       # "1D"
@@ -134,7 +137,8 @@ alignment, forward-fill, or any other transformation (D-DAL-006).
 assembly_hash = canonical_hash(raw_dataframe).removeprefix("sha256:")  # mif-hash-v2
 ```
 
-Two calls with the same asset, date range, and source produce the same hash.
+The same values produce the same hash. A source that revises its prices, as Yahoo
+does, gives a different hash for the same request.
 If a fallback source is used, the hash differs — this is intentional and
 auditable via `source_manifest`.
 

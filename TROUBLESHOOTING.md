@@ -203,7 +203,7 @@ If you see this warning, ensure you are on the current `mif-dal` release line.
    Check `source_manifest` to identify which source was used.
 
 2. **Date range truncated:** If the source delivered a different range
-   (partial data), the raw bytes differ. Check `coverage` and `truncated_days`.
+   (partial data), the values differ. Check `coverage` and `truncated_days`.
 
 3. **Source data changed:** Yahoo Finance occasionally revises historical
    data. A call today may return different bytes than a call last month.

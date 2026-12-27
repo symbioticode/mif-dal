@@ -19,8 +19,8 @@ on Kraken data — same asset, different gaps, different fills, different hashes
 
 **mif-dal makes data provenance explicit and mandatory:**
 
-- Every stream carries a `assembly_hash` (SHA-256 of raw bytes before any transformation).
-  Two calls with the same parameters produce the same hash, or the difference is auditable.
+- Every stream carries an `assembly_hash`: SHA-256 of the values received, before any check.
+  The same prices give the same hash. If a source changes its prices, the hash changes.
 - Physical validity is guaranteed by [mif-dqf](https://github.com/symbioticode/mif-dqf)
   before any data reaches your computation layer.
 - Source fallback is recorded, not hidden. If Kraken was unavailable and Yahoo
@@ -38,7 +38,7 @@ External data sources
         ↓ DALHandoff
 [mif-dqf]   certifies physical validity (OHLCV physics, calendar, gaps)
         ↓ DQFReport embedded in DALHandoff
-[mif-core]  certifies metric/signal integrity (planned)
+[mif-core]  qualifies metrics and strategies (PyPI: mif-foundation)
         ↓ MIFCertification
 [QAAF Studio]  research layer (QS-PAF, QS-MÉTIS)
 ```
@@ -138,7 +138,7 @@ Every successful call returns a `DALHandoff` — a frozen dataclass with 15 fiel
 | `stream` | `pd.DataFrame` | OHLCV, UTC DatetimeIndex, no NaN, sorted ascending |
 | `asset_id` | `str` | e.g. `"PAXG-USD"` |
 | `calendar` | `str` | Declared calendar; `CRYPTO_247` and daily (`1D`) `NYSE`/`LSE`/`EURONEXT`/`TSE`/`HKEX`/`SSE`/`FOREX_245` are certifiable |
-| `assembly_hash` | `str` | SHA-256 of raw bytes before any transformation |
+| `assembly_hash` | `str` | SHA-256 of the values received (`mif-hash-v2`) |
 | `handoff_timestamp` | `datetime` | UTC emission time |
 | `dal_version` | `str` | mif-dal package version |
 | `source_manifest` | `tuple` | Immutable record of sources used and fallback chain |

@@ -28,7 +28,7 @@ Caller
           │  → DALHandoffError if all sources fail
           ▼
     [S3] Assembly Hash                     [CORE]
-          │  SHA-256(raw_bytes) before any transformation
+          │  mif-hash-v2 of the values, before any check
           │  assembly_hash = immutable from this point
           ▼
     [S2] Stream Completeness               [ADVISORY]
@@ -71,7 +71,7 @@ Separation: DAL assembles, mif-dqf certifies, mif-core qualifies.
 Every consumer works exclusively through `DALHandoff`. No other return type.
 Atomicity: either a complete handoff, or an exception. No intermediate state.
 
-### D-DAL-005 — DQF 2.0 statuses → DAL mapping.
+### D-DAL-005 — DQF statuses → DAL mapping
 `verify()` false → `DQF_SIGNATURE` (checked first); `VOID` → `DQF_VOID`;
 `FAIL` → `DQF_FAIL`; `UNCERTIFIED` → `DQF_UNCERTIFIED`; the exception carries
 `dqf_report`. `CERTIFIED` → `dqf_status="PASS"` for `CRYPTO_247` or daily
@@ -80,8 +80,8 @@ with `dqf_status="WARNING"`. Intraday venue/forex or out-of-table dates return
 `DQF_UNCERTIFIED`.
 
 ### D-DAL-006 — assembly_hash anchored on raw data
-Hash computed **before** calendar alignment, before forward-fill, before
-any transformation. Consistent with mif-dqf's MIF-UID anchoring on raw data.
+Hash computed on the values received, **before** the DQF gate. DAL and DQF do not
+modify prices; only integer columns become float64, without loss. Consistent with mif-dqf's MIF-UID anchoring on raw data.
 
 ```python
 assembly_hash = canonical_hash(raw_dataframe).removeprefix("sha256:")  # mif-hash-v2
@@ -133,6 +133,7 @@ mif-dal/
 │   ├── core/
 │   │   ├── config.py       # DALConfig
 │   │   ├── handoff.py      # DALHandoff (frozen dataclass, 15 fields)
+│   │   ├── compare.py      # compare_streams: two sources, bar by bar
 │   │   ├── pipeline.py     # S1→S5 orchestration
 │   │   ├── sources.py      # source resolution, AQI computation
 │   │   └── assembler.py    # stream assembly utilities
@@ -140,6 +141,10 @@ mif-dal/
 │   │   ├── kraken.py       # KrakenAdapter
 │   │   ├── yahoo.py        # YahooAdapter
 │   │   ├── dukascopy.py    # DukascopyAdapter (requires dukascopy-node)
+│   │   ├── binance.py      # BinanceAdapter
+│   │   ├── bitfinex.py     # BitfinexAdapter
+│   │   ├── _klines.py      # shared by Binance and Bitfinex
+│   │   ├── nasdaq_data_link.py  # NasdaqDataLinkAdapter
 │   │   └── in_memory.py    # InMemorySource (testing)
 │   └── interfaces/
 │       └── source.py       # Source Protocol, FetchRequest, FetchResult
@@ -152,12 +157,13 @@ mif-dal/
 │   └── test_*_adapter.py
 ├── scripts/
 │   ├── dev.sh              # pre-commit gate (Ruff + Mypy + Pytest)
-│   ├── validate_dal_state.py   # GO/NO-GO + adversarial suite
+│   ├── adversarial_dal_check_p3.py  # adversarial suite
+│   ├── coldstart_smoke.py  # check of the installed wheel
 │   └── test_install.py     # post-install verification
+├── TROUBLESHOOTING.md
 └── docs/
     ├── API.md
     ├── ARCHITECTURE.md     # this file
-    ├── TROUBLESHOOTING.md
     └── DAL_SPECIFICATION_v1.0.md   # formal spec, source of truth
 ```
 
@@ -174,7 +180,7 @@ mif-core  →  depends on mif-dal (and transitively on mif-dqf)
 mif-dal calls mif-dqf internally. Users of mif-dal do not call mif-dqf directly.
 
 The `assembly_hash` passes through as `raw_data_hash` to mif-dqf, so both
-layers anchor on the same SHA-256. The `MIF-UID` produced by mif-dqf 2.0.0
+layers anchor on the same SHA-256. The `MIF-UID` produced by mif-dqf
 includes dqf_version, calendar, mode, timeframe and thresholds in its
 canonical-JSON hash, and `report.verify()` checks the signed manifest.
 `assembly_hash` is the `mif-hash-v2` of mif-dqf without its `sha256:` prefix. It
@@ -189,3 +195,6 @@ hashes values, not a file, so it does not depend on pandas or pyarrow versions.
 | Patch (0.1.x) | Bug fix, no schema change | Prior handoffs remain comparable |
 | Minor (0.x.0) | New advisory op, new optional field, new adapter | Prior handoffs remain valid |
 | Major (x.0.0) | `assembly_hash` computation change OR DALHandoff schema change | All prior handoffs **invalidated** |
+
+0.4.0 changes `assembly_hash`, so handoffs from 0.3.0 and earlier are not
+comparable. The number stays below 1.0.0 because the package is still alpha.
