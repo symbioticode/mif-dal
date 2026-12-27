@@ -8,6 +8,7 @@ try:
 except PackageNotFoundError:
     __version__ = "0.3.0"
 
+from dal.core.compare import compare_streams
 from dal.core.config import DALConfig
 from dal.core.handoff import DALHandoff
 from dal.dal import DAL
@@ -26,4 +27,5 @@ __all__ = [
     "DALHandoff",
     "DALHandoffError",
     "DALVersionError",
+    "compare_streams",
 ]

@@ -12,12 +12,13 @@ Documented limitations:
     - yfinance 1.3.0+ returns a MultiIndex requiring normalization
     - Yahoo rate limiting possible -> fallback to direct requests
     - OHLCV data adjusted (auto_adjust=True by default)
+    - Two downloads of adjusted prices may differ by about 1e-6: keep the data
+      if a result must be reproduced
 """
 
 from __future__ import annotations
 
-import hashlib
-import io
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, ClassVar
 
@@ -29,6 +30,7 @@ except ImportError:
     yf = None  # Handle case where yfinance is not installed
 
 import requests
+from dqf import canonical_hash
 
 from dal.interfaces.source import FetchRequest, FetchResult
 
@@ -49,9 +51,15 @@ class YahooAdapter:
             timeframe="1D",
         )
         result = src.fetch(req)
-        # result.hash  = SHA-256 of raw bytes (parquet)
+        # result.hash  = SHA-256 of the values (mif-hash-v2)
         # result.data  = normalized OHLCV DataFrame, DatetimeIndex UTC
     """
+
+    # US stocks and ETFs, Yahoo ticker = asset_id. Declare calendar="NYSE".
+    EQUITIES: ClassVar[frozenset[str]] = frozenset(
+        "SPY QQQ DIA IWM TLT IEF LQD HYG GLD SLV USO EFA EEM UUP XLE XLU XLK XLF "
+        "VNQ AAPL MSFT NVDA AMZN GOOGL META TSLA JPM".split()
+    )
 
     # yfinance uses tickers as-is for crypto pairs
     SYMBOL_MAP: ClassVar[dict[str, str]] = {
@@ -86,13 +94,21 @@ class YahooAdapter:
         self,
         request_timeout: int = 30,
         fallback_enabled: bool = True,
+        extra_symbols: Mapping[str, str] | None = None,
     ) -> None:
         """
         Args:
             request_timeout: Seconds before timeout for HTTP requests.
             fallback_enabled: Enable requests fallback in case of rate
-                limiting.
+                limiting. Crypto only: the fallback returns unadjusted prices,
+                which would silently differ for stocks and ETFs.
+            extra_symbols: more assets, DAL asset_id → Yahoo ticker.
         """
+        self._symbols = {
+            **self.SYMBOL_MAP,
+            **{ticker: ticker for ticker in self.EQUITIES},
+            **(extra_symbols or {}),
+        }
         self._timeout = request_timeout
         self._fallback_enabled = fallback_enabled
 
@@ -104,9 +120,7 @@ class YahooAdapter:
 
     def supports(self, asset_id: str) -> bool:
         """Return True if the asset is available on Yahoo Finance."""
-        # Yahoo Finance supports almost all major pairs
-        # We rely on our mapping to remain consistent
-        return asset_id in self.SYMBOL_MAP
+        return asset_id in self._symbols
 
     def fetch(self, request: FetchRequest) -> FetchResult:
         """
@@ -116,7 +130,7 @@ class YahooAdapter:
             1. Try yf.download() with parameters
             2. If < 30 rows and fallback enabled -> use direct requests
             3. Normalize DataFrame (handle yfinance 1.3.0+ MultiIndex)
-            4. Calculate SHA-256 on raw bytes (parquet)
+            4. Hash the values (mif-hash-v2)
             5. Return FetchResult
 
         Returns:
@@ -148,7 +162,13 @@ class YahooAdapter:
                 fallback=False,
             )
 
-        symbol = self.SYMBOL_MAP[request.asset_id]
+        symbol = self._symbols[request.asset_id]
+        fallback_allowed = (
+            self._fallback_enabled and request.asset_id in self.SYMBOL_MAP
+        )
+        # Yahoo excludes the end date; DAL includes it
+        after_end = pd.Timestamp(request.end, tz="UTC") + pd.Timedelta(days=1)
+        end = after_end.strftime("%Y-%m-%d")
         yf_interval = self.TIMEFRAME_MAP[request.timeframe]
 
         # Main attempt with yfinance
@@ -161,7 +181,7 @@ class YahooAdapter:
                 df_raw = yf.download(
                     tickers=symbol,
                     start=request.start,
-                    end=request.end,
+                    end=end,
                     interval=yf_interval,
                     auto_adjust=True,
                     progress=False,  # Disable progress bar
@@ -174,21 +194,19 @@ class YahooAdapter:
                     pass
                 else:
                     # Too few rows, probably rate limiting
-                    if self._fallback_enabled:
+                    if fallback_allowed:
                         df_raw = None  # Force fallback
                     # Otherwise continue with what we have (may be empty)
 
             except Exception:
                 # yfinance failed, try fallback
-                if self._fallback_enabled:
+                if fallback_allowed:
                     df_raw = None
                 # Otherwise propagate error below
 
         # Native requests fallback if yfinance unavailable or rate limited
-        if df_raw is None and self._fallback_enabled:
-            df_raw = self._fallback_fetch(
-                symbol, request.start, request.end, yf_interval
-            )
+        if df_raw is None and fallback_allowed:
+            df_raw = self._fallback_fetch(symbol, request.start, end, yf_interval)
             used_fallback = True
 
         if df_raw is None or df_raw.empty:
@@ -249,15 +267,12 @@ class YahooAdapter:
         elif str(df.index.tz) != "UTC":
             df.index = df.index.tz_convert("UTC")
 
+        df = df[df.index < after_end]
         # Remove duplicate index entries (precaution)
         df = df[~df.index.duplicated(keep="first")]
 
-        # Calculate hash on raw bytes (parquet) of DataFrame
-        # This ensures traceability identical to other adapters
-        buffer = io.BytesIO()
-        df.to_parquet(buffer)
-        raw_bytes = buffer.getvalue()
-        file_hash = hashlib.sha256(raw_bytes).hexdigest()
+        # yfinance hides the raw bytes: hash the values (mif-hash-v2)
+        file_hash = canonical_hash(df).removeprefix("sha256:")
 
         # Determine coverage status
         # Yahoo Finance is generally reliable;

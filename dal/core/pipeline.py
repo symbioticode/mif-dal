@@ -8,12 +8,11 @@ Decisions: D-DAL-002 (single transfer object), D-DAL-005 (DQF gate),
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from hashlib import sha256
 from importlib.metadata import version as _pkg_version
 from typing import TYPE_CHECKING, Any
 
 import pandas as pd
-from dqf import DQFConfig, DQFMode, DQFValidator
+from dqf import DQFConfig, DQFMode, DQFValidator, canonical_hash
 from packaging.version import Version
 
 from dal import __version__ as _DAL_VERSION
@@ -84,6 +83,7 @@ def assemble_handoff(
     dqf_timeframe = to_dqf_timeframe(timeframe)
     _check_dqf_version(dqf_version_target)
 
+    raw_stream = _as_float64(raw_stream)
     assembly_hash = _hash_raw_stream(raw_stream)
 
     config = dqf_config or DQFConfig(mode=dqf_mode)
@@ -91,7 +91,8 @@ def assemble_handoff(
     report = validator.validate(
         raw_stream,
         calendar=calendar,
-        raw_data_hash=assembly_hash,
+        # No hash: DQF finds the stream unhashable too and returns VOID
+        raw_data_hash=f"sha256:{assembly_hash}" if assembly_hash else None,
         timeframe=dqf_timeframe,
     )
 
@@ -117,8 +118,27 @@ def assemble_handoff(
 
 
 def _hash_raw_stream(raw_stream: pd.DataFrame) -> str:
-    raw_bytes = raw_stream.to_parquet()
-    return sha256(raw_bytes).hexdigest()
+    """mif-hash-v2: hash of the values, not of a file format.
+
+    Same algorithm as mif-dqf, so the MIF-UID does not depend on the pandas or
+    pyarrow version, nor on whether the caller went through DAL.
+    """
+    try:
+        return canonical_hash(raw_stream).removeprefix("sha256:")
+    except (TypeError, ValueError):
+        return ""
+
+
+def _as_float64(raw_stream: pd.DataFrame) -> pd.DataFrame:
+    """Integer OHLCV columns become float64 when no digit is lost."""
+    exact = {
+        c: "float64"
+        for c in raw_stream.columns
+        if str(c).lower() in ("open", "high", "low", "close", "volume")
+        and pd.api.types.is_integer_dtype(raw_stream[c])
+        and (raw_stream[c].dropna().abs() <= 2**53).all()
+    }
+    return raw_stream.astype(exact) if exact else raw_stream
 
 
 def _check_dqf_version(target: str) -> None:

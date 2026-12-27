@@ -25,7 +25,7 @@ handoff = dal.get_certified_stream(
     end: str,                # "YYYY-MM-DD"
     calendar: str,           # mandatory — "CRYPTO_247" (certifiable) | "NYSE" | "LSE" | "EURONEXT" | "FOREX_245"
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
-    dqf_version_target: str, # minimum mif-dqf version, e.g. "2.1.0"
+    dqf_version_target: str, # minimum mif-dqf version, e.g. "3.0.0"
 ) -> DALHandoff
 ```
 
@@ -37,7 +37,7 @@ handoff = dal.get_certified_stream(
 | `DALVersionError` | Installed mif-dqf < `dqf_version_target` |
 | `DALHandoffError` | DQF VOID/FAIL/UNCERTIFIED, invalid signature (`DQF_SIGNATURE`), or all sources failed |
 
-In DQF 2.1.0, `CRYPTO_247` plus daily (`1D`) bars for `NYSE`, `LSE`, `EURONEXT`,
+In DQF 3.0.0, `CRYPTO_247` plus daily (`1D`) bars for `NYSE`, `LSE`, `EURONEXT`,
 `TSE`, `HKEX`, `SSE` and `FOREX_245` are certifiable within their frozen calendar
 tables. Use real exchange sessions for equities; intraday bars or dates outside
 the table return `DQF_UNCERTIFIED`.
@@ -127,12 +127,11 @@ Each entry in `source_manifest` is a dict:
 
 ### `assembly_hash` semantics
 
-The `assembly_hash` is computed on raw OHLCV bytes **before** calendar
+The `assembly_hash` is computed on the raw OHLCV values **before** calendar
 alignment, forward-fill, or any other transformation (D-DAL-006).
 
 ```python
-raw_bytes = raw_dataframe.to_parquet()  # deterministic
-assembly_hash = hashlib.sha256(raw_bytes).hexdigest()
+assembly_hash = canonical_hash(raw_dataframe).removeprefix("sha256:")  # mif-hash-v2
 ```
 
 Two calls with the same asset, date range, and source produce the same hash.
@@ -185,9 +184,20 @@ from dal.adapters.kraken import KrakenAdapter
 from dal.adapters.yahoo import YahooAdapter
 ```
 
-- Equities, ETFs, crypto — broad coverage
+- Crypto, main US stocks and ETFs (`calendar="NYSE"`); more with
+  `YahooAdapter(extra_symbols={"BRK-B": "BRK-B"})`
 - Requires `yfinance >= 1.3.0, < 2.0.0`
 - Quality varies by asset and date range
+
+### BinanceAdapter, BitfinexAdapter
+
+```python
+from dal.adapters import BinanceAdapter, BitfinexAdapter
+```
+
+- Full crypto history, no key. Binance quotes in USDT (`BTC-USDT`), Bitfinex in
+  US dollars (`BTC-USD`, `XAUT-USD`)
+- Exchange outages leave real gaps: certify long intraday periods month by month
 
 ### DukascopyAdapter
 
@@ -195,7 +205,9 @@ from dal.adapters.yahoo import YahooAdapter
 from dal.adapters.dukascopy import DukascopyAdapter
 ```
 
-- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`; daily bars are certifiable with DQF 2.1.0)
+- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and seven forex pairs: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD`, `NZD-USD`, `USD-CAD` (declare `calendar="FOREX_245"`; daily bars are certifiable)
+- Spot `XAU-USD` and `XAG-USD`: closed on Good Friday, which `FOREX_245` counts as a missing session, so a year that contains it is refused for now
+- No history limit by default; `max_history_days` sets one
 - Requires Node.js and `dukascopy-node` installed globally
 - Detected via `dukascopy-node --help` at runtime; tests skip if absent
 
@@ -231,7 +243,7 @@ h = dal.get_certified_stream(
     end="2016-01-08",
     calendar="NYSE",
     timeframe="1D",
-    dqf_version_target="2.1.0",
+    dqf_version_target="3.0.0",
 )
 ```
 

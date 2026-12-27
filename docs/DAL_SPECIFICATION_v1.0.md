@@ -132,7 +132,7 @@ After fetch, DAL computes coverage against the requested date range.
 ### S3 — Assembly Hash [CORE]
 
 **CLOSED — D-DAL-006**: The `assembly_hash` is computed on raw OHLCV
-bytes **before** calendar alignment, before forward-fill, and before
+values **before** calendar alignment, before forward-fill, and before
 any other transformation.
 
 Sequence: `fetch → hash → DQF(clean) → expose`
@@ -140,8 +140,7 @@ Sequence: `fetch → hash → DQF(clean) → expose`
 The hash is computed once and never recomputed:
 
 ```python
-raw_bytes = raw_dataframe.to_parquet()  # deterministic, no index shuffling
-assembly_hash = hashlib.sha256(raw_bytes).hexdigest()
+assembly_hash = canonical_hash(raw_dataframe).removeprefix("sha256:")  # mif-hash-v2
 # Immutable from this point forward
 ```
 
@@ -167,7 +166,7 @@ not recompute it.
 report = dqf_validator.validate(
     raw_stream,
     calendar=calendar,
-    raw_data_hash=assembly_hash,
+    raw_data_hash=f"sha256:{assembly_hash}",
 )
 ```
 

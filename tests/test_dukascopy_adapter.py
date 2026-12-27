@@ -17,7 +17,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from dal.adapters.dukascopy import DukascopyAdapter
-from dal.interfaces.source import FetchRequest
+from dal.interfaces.source import FetchRequest, SourceFetchError
 
 # ── Fixtures ────────────────────────────────────────────────────────────────
 
@@ -150,17 +150,53 @@ def test_fetch_result_has_all_fields(adapter, btc_request):
         assert hasattr(result, field), f"FetchResult missing field '{field}'"
 
 
-def test_fetch_result_fallback_false_by_default(adapter, btc_request):
-    with patch.object(adapter, "_is_node_available", return_value=False):
-        result = adapter.fetch(btc_request)
+def test_node_unavailable_says_so(adapter, btc_request):
+    with (
+        patch.object(adapter, "_is_node_available", return_value=False),
+        pytest.raises(SourceFetchError, match="Node.js") as error,
+    ):
+        adapter.fetch(btc_request)
+    assert error.value.retryable is False
+
+
+def _run(adapter, request, csv=SAMPLE_CSV_WITH_HEADER):
+    """Fetch with a fake dukascopy-node; return the result and the command."""
+    commands = []
+
+    def fake(cmd, **kwargs):
+        commands.append(cmd)
+        Path(cmd[cmd.index("-dir") + 1], "out.csv").write_bytes(csv)
+        return MagicMock(returncode=0)
+
+    with (
+        patch.object(adapter, "_is_node_available", return_value=True),
+        patch("dal.adapters.dukascopy.shutil.which", return_value="C:/node/npx.CMD"),
+        patch("dal.adapters.dukascopy.subprocess.run", side_effect=fake),
+    ):
+        return adapter.fetch(request), commands[0]
+
+
+def test_windows_executable_and_last_day_included(adapter):
+    request = FetchRequest("BTC-USD", "2023-01-01", "2023-01-02", "1D")
+    result, cmd = _run(adapter, request)
+    assert cmd[:3] == ["C:/node/npx.CMD", "--yes", "dukascopy-node"]
+    assert cmd[cmd.index("-to") + 1] == "2023-01-03"
+    assert "-v" in cmd  # otherwise closed days come back as flat bars
+    assert str(result.data.index[-1].date()) == "2023-01-02"
     assert result.fallback is False
 
 
-def test_node_unavailable_returns_failed(adapter, btc_request):
-    with patch.object(adapter, "_is_node_available", return_value=False):
-        result = adapter.fetch(btc_request)
-    assert result.status == "failed"
-    assert result.rows == 0
+def test_ten_years_are_requested_by_default(adapter):
+    request = FetchRequest("EUR-USD", "2013-01-01", "2023-01-03", "1D")
+    result, cmd = _run(adapter, request)
+    assert cmd[cmd.index("-from") + 1] == "2013-01-01"
+    assert result.status == "success"
+
+
+def test_cap_chosen_by_the_caller_is_partial():
+    request = FetchRequest("EUR-USD", "2013-01-01", "2023-01-03", "1D")
+    result, _ = _run(DukascopyAdapter(max_history_days=365), request)
+    assert result.status == "partial"
 
 
 # ── Group 3: Hash invariants ────────────────────────────────────────────────
