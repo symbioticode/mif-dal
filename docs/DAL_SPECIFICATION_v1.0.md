@@ -1,7 +1,7 @@
 # DAL Specification — v1.0
 **Status**: ACTIVE — all decisions closed · ready for implementation  
 **Supersedes**: DAL_SPECIFICATION_DRAFT_v0.1.md  
-**Reference format**: DQF Specification v1.2  
+**Reference format**: DQF Specification  
 **Date**: 2026-05-03  
 **Authors**: dravitch, Claude (Anthropic)
 
@@ -71,8 +71,8 @@ No `DALHandoff` is emitted in that case.
 
 | Code | Name | What it enforces |
 |------|------|-----------------|
-| S3 | Assembly Hash | SHA-256 on raw data before any transformation |
-| S4 | DQF Gate | DQF result gates emission (FAIL/VOID → exception, WARNING → emit with flag) |
+| S3 | Assembly Hash | `mif-hash-v2` of the values received, before the DQF gate |
+| S4 | DQF Gate | DQF result gates emission (invalid signature, VOID, UNCERTIFIED or FAIL → exception; WARNING → emit with flag) |
 | S5 | Handoff Emission | Atomic: either a complete DALHandoff or an exception. No partial state. |
 
 ### 3.2 DAL-ADVISORY (Recorded, not blocking)
@@ -108,7 +108,7 @@ Each `source_manifest` entry records:
 {
     "source_id": str,        # e.g., "kraken", "yahoo"
     "status": str,           # "success" | "partial" | "failed"
-    "hash": str,             # SHA-256 of raw bytes from this source
+    "hash": str,             # SHA-256 of this source's response, or of its values
     "fetched_at": datetime,  # UTC timestamp of fetch
     "rows": int,             # rows delivered
     "timeframe": str,        # e.g., "1D"
@@ -126,7 +126,8 @@ After fetch, DAL computes coverage against the requested date range.
 | `PARTIAL` | Start or end truncated | −0.10 per truncation |
 | `DEGRADED` | < 80% of requested range delivered | −0.30 |
 
-`truncated_days` is set to the number of calendar days missing.
+`truncated_days` is the number of days missing at both ends: exchange sessions
+for daily tabulated venues and `FOREX_245`, calendar days otherwise (D-DAL-009).
 `PARTIAL` and `DEGRADED` are advisory — they do not block emission.
 
 ### S3 — Assembly Hash [CORE]
@@ -135,7 +136,8 @@ After fetch, DAL computes coverage against the requested date range.
 values **before** calendar alignment, before forward-fill, and before
 any other transformation.
 
-Sequence: `fetch → hash → DQF(clean) → expose`
+Sequence: `fetch → hash → DQF(check) → expose`. Integer OHLCV columns become
+float64 before the hash when no digit is lost.
 
 The hash is computed once and never recomputed:
 
@@ -166,12 +168,16 @@ not recompute it.
 report = dqf_validator.validate(
     raw_stream,
     calendar=calendar,
+    timeframe=dqf_timeframe,   # explicit table: DAL "1D" → DQF "1d"
     raw_data_hash=f"sha256:{assembly_hash}",
 )
 ```
 
-DQF's `overall_status` is one of `CERTIFIED | WARNING | VOID`
-(verified against `dqf` 1.2.0.post1). DAL renames `CERTIFIED → "PASS"`
+DAL first calls `report.verify()`. An invalid signature raises
+`DALHandoffError(reason="DQF_SIGNATURE")`, whatever the status says.
+
+DQF's `overall_status` is one of
+`CERTIFIED | WARNING | FAIL | UNCERTIFIED | VOID`. DAL renames `CERTIFIED → "PASS"`
 at the boundary so `DALHandoff.dqf_status ∈ {PASS, WARNING}`.
 
 | DQF `overall_status` | DAL behavior |
@@ -179,6 +185,8 @@ at the boundary so `DALHandoff.dqf_status ∈ {PASS, WARNING}`.
 | `CERTIFIED` | Emit `DALHandoff(dqf_status="PASS")` |
 | `WARNING`   | Emit `DALHandoff(dqf_status="WARNING")`. Log warning with MPI score and check details. |
 | `VOID`      | Raise `DALHandoffError(reason="DQF_VOID", dqf_report=report)` |
+| `UNCERTIFIED` | Raise `DALHandoffError(reason="DQF_UNCERTIFIED", dqf_report=report)` |
+| `FAIL`      | Raise `DALHandoffError(reason="DQF_FAIL", dqf_report=report)` |
 | _other_     | Raise `DALHandoffError(reason="DQF_UNEXPECTED_STATUS", dqf_report=report)` — guard for future DQF status values. |
 
 `WARNING` is emitted — not blocked — because it represents degraded
@@ -186,17 +194,16 @@ but physically valid data. The caller (MIF-Core, QAAF Studio) has the
 context to decide whether to proceed. DAL records and exposes the
 warning; it does not suppress or promote it.
 
-DQF has no `FAIL` status: any CORE check failure produces `VOID`
-(see upstream `DQF_SPECIFICATION §3.1`).
+A CORE check failure gives `VOID`; an ADVISORY check failure gives `FAIL`
+(see upstream `DQF_SPECIFICATION §3`).
 
 ### S5 — Handoff Emission [CORE]
 
 DAL emits exactly one `DALHandoff` per successful call, or raises
 `DALHandoffError`. There is no intermediate state visible to the caller.
 
-The emitted `DALHandoff` contains the **cleaned** stream (post-DQF
-transformation). The raw stream hash is preserved in `assembly_hash`.
-The caller receives data ready for computation.
+The emitted `DALHandoff` contains the stream that DQF checked. DQF does not
+modify it, so its hash is `assembly_hash`.
 
 ---
 
@@ -225,7 +232,7 @@ class DALHandoff:
     Stream contract:
         - DatetimeIndex, tz-aware UTC
         - Columns: open, high, low, close, volume (float64)
-        - No NaN values (DQF has cleaned)
+        - No NaN values (DQF refuses them)
         - Sorted ascending, no duplicate index entries
 
     Composition note (D-DAL-007):
@@ -246,7 +253,7 @@ class DALHandoff:
     calendar: str               # Declared calendar: "CRYPTO_247" | "NYSE" | ...
 
     # ── Assembly provenance ─────────────────────────────────────────────────
-    assembly_hash: str          # SHA-256 of raw bytes before any transformation
+    assembly_hash: str          # mif-hash-v2 of the values received
     handoff_timestamp: datetime # UTC — when DAL emitted this handoff
     dal_version: str            # mif-dal package version, e.g. "0.1.0"
     source_manifest: tuple      # Immutable list of dicts — see S1 for schema
@@ -333,13 +340,14 @@ MIF-Core  — depends on mif-dal (and transitively on mif-dqf)
 ### Public API
 
 ```python
-from mif_dal import DAL, DALConfig
+from dal import DAL, DALConfig
+from dal.adapters import KrakenAdapter, YahooAdapter
 
 config = DALConfig(
-    cache_dir=".dal_cache",     # Optional local cache
-    request_timeout=30,         # Seconds per source request
+    cache_dir=None,             # Not used yet
+    request_timeout=30,         # Not used yet: each adapter has its own
 )
-dal = DAL(config)
+dal = DAL(config, sources=(KrakenAdapter(), YahooAdapter()))
 
 # ── CERTIFICATION — reproducible, strict ──────────────────────────────
 handoff = dal.get_certified_stream(
@@ -348,10 +356,10 @@ handoff = dal.get_certified_stream(
     start="2020-01-01",
     end="2024-12-31",
     calendar="CRYPTO_247",
-    dqf_version_target="1.2.0",
+    dqf_version_target="3.0.0",
 )
 # Returns DALHandoff with dqf_status "PASS" or "WARNING".
-# Raises DALHandoffError if DQF returns FAIL or VOID.
+# Raises DALHandoffError if DQF returns FAIL, UNCERTIFIED or VOID.
 # Raises DALVersionError if installed mif-dqf < dqf_version_target.
 # Raises DALConfigError if calendar is missing.
 
@@ -363,7 +371,7 @@ handoff = dal.get_diagnostic_stream(
     end="2024-12-31",
     calendar="CRYPTO_247",          # required (DALHandoff invariant)
 )
-# Always returns a DALHandoff (DQF result is informational).
+# Returns a DALHandoff on PASS or WARNING; raises DALHandoffError otherwise.
 # dqf_report carries DIAGNOSTIC mode annotation.
 # dqf_version_target defaults to "" (no version enforcement).
 # calendar is required even in DIAGNOSTIC because DALHandoff.calendar
@@ -377,22 +385,16 @@ handoff = dal.get_diagnostic_stream(
 ```python
 # Two independent certified streams — two DQF certifications
 h_paxg = dal.get_certified_stream(
-    "PAXG-USD", source_preference=["kraken"], calendar="CRYPTO_247",
-    start="2020-01-01", end="2024-12-31", dqf_version_target="1.2.0",
+    asset_id="PAXG-USD", source_preference=["kraken"], calendar="CRYPTO_247",
+    start="2020-01-01", end="2024-12-31", dqf_version_target="3.0.0",
 )
 h_btc = dal.get_certified_stream(
-    "BTC-USD", source_preference=["kraken"], calendar="CRYPTO_247",
-    start="2020-01-01", end="2024-12-31", dqf_version_target="1.2.0",
+    asset_id="BTC-USD", source_preference=["kraken"], calendar="CRYPTO_247",
+    start="2020-01-01", end="2024-12-31", dqf_version_target="3.0.0",
 )
 
-# Caller constructs SignalData for MIF-Core
-from mif_core import SignalData
-signal_data = SignalData(
-    prices_base_usd  = h_paxg.stream["close"],
-    prices_quote_usd = h_btc.stream["close"],
-    prices_pair      = h_paxg.stream["close"] / h_btc.stream["close"],
-    # ... IS/OOS boundaries
-)
+# Caller builds the ratio
+prices_pair = h_paxg.stream["close"] / h_btc.stream["close"]
 ```
 
 ---
@@ -414,7 +416,8 @@ class DALVersionError(DALError):
 
 class DALHandoffError(DALError):
     """Handoff could not be emitted.
-    Carries: reason ('DQF_FAIL' | 'DQF_VOID' | 'ALL_SOURCES_FAILED'),
+    Carries: reason ('DQF_VOID' | 'DQF_FAIL' | 'DQF_UNCERTIFIED' |
+             'DQF_SIGNATURE' | 'DQF_UNEXPECTED_STATUS' | 'ALL_SOURCES_FAILED'),
              dqf_report (if reason is DQF-related),
              source_failures (list[dict] if reason is ALL_SOURCES_FAILED)."""
 ```
@@ -434,6 +437,10 @@ All exceptions carry a human-readable `message` describing:
 | Minor (0.x.0) | New advisory operation, new optional DALHandoff field, new source adapter | Prior handoffs remain valid |
 | Major (x.0.0) | Change to `assembly_hash` computation OR `DALHandoff` schema | All prior handoffs **invalidated** for strict comparison — new assembly run required |
 
+0.4.0 changes `assembly_hash`. It is numbered below 1.0.0 because the package is
+still alpha: until 1.0.0, a minor version may invalidate prior handoffs, and the
+changelog says so.
+
 ---
 
 ## 10. Deprecations
@@ -444,7 +451,7 @@ Do not implement them.
 | Eliminated | Reason | Replacement |
 |-----------|--------|-------------|
 | `DataManager.load_pair()` | Computed ratio, lost USD series | Two `get_certified_stream()` calls per asset |
-| `IntelligentCache` with `pickle` | Non-deterministic serialization breaks hash | Explicit `to_parquet()` for hash; separate optional cache layer |
+| `IntelligentCache` with `pickle` | Non-deterministic serialization breaks hash | `mif-hash-v2` on values; no cache |
 | `UnifiedDataManager` with 5+ sources | Implicit source selection, no fallback log | Explicit `source_preference` list in `DALConfig` |
 | Calendar auto-detection in CERTIFICATION | Non-deterministic, inherited from DQF CORE | Mandatory `calendar` parameter |
 | `DataAbstractionLayer.get_pair_data()` | Coupled two assets in one call | Two separate `get_certified_stream()` calls (D-DAL-007) |
