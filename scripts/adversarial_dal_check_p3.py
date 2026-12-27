@@ -236,22 +236,20 @@ def _a20():
     ), "assembly_hash doit être calculé AVANT l'appel DQF (D-DAL-006)"
 
 
-@check("A", "to_parquet() utilisé pour sérialisation déterministe du hash")
+@check("A", "canonical_hash (mif-hash-v2) utilisé pour l'identité des données")
 def _a21():
-    found = any("to_parquet" in p.read_text() for p in Path("dal").rglob("*.py"))
-    assert found, "to_parquet() absent du code DAL"
+    found = any("canonical_hash" in p.read_text(encoding="utf-8") for p in Path("dal").rglob("*.py"))
+    assert found, "canonical_hash absent du code DAL"
 
 
 @check("A", "ADVERSE : deux DataFrames identiques → même SHA-256")
 def _a22():
-    import hashlib
 
     import pandas as pd
+    from dqf import canonical_hash
 
     def _hash(df):
-        buf = io.BytesIO()
-        df.to_parquet(buf, engine="pyarrow", index=True)
-        return hashlib.sha256(buf.getvalue()).hexdigest()
+        return canonical_hash(df)
 
     df1 = pd.DataFrame({"open": [1.0], "close": [2.0]})
     df2 = pd.DataFrame({"open": [1.0], "close": [2.0]})
@@ -262,14 +260,12 @@ def _a22():
 
 @check("A", "ADVERSE : DataFrames différents → SHA-256 différents")
 def _a23():
-    import hashlib
 
     import pandas as pd
+    from dqf import canonical_hash
 
     def _hash(df):
-        buf = io.BytesIO()
-        df.to_parquet(buf, engine="pyarrow", index=True)
-        return hashlib.sha256(buf.getvalue()).hexdigest()
+        return canonical_hash(df)
 
     df1 = pd.DataFrame({"open": [1.0]})
     df2 = pd.DataFrame({"open": [2.0]})
@@ -429,14 +425,12 @@ def _a37():
 
 @check("A", "ADVERSE : même DataFrame → même SHA-256 (reproductibilité)")
 def _a38():
-    import hashlib
 
     import pandas as pd
+    from dqf import canonical_hash
 
     def _hash(df):
-        buf = io.BytesIO()
-        df.to_parquet(buf, engine="pyarrow", index=True)
-        return hashlib.sha256(buf.getvalue()).hexdigest()
+        return canonical_hash(df)
 
     df = pd.DataFrame(
         {"open": [100.0, 101.0], "close": [101.0, 102.0]},

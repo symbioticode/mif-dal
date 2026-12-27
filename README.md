@@ -178,10 +178,26 @@ as a `dimensions` entry in a D-SIG signal.
 | Source | Adapter | Assets | Notes |
 |---|---|---|---|
 | Kraken | `KrakenAdapter` | Crypto pairs | Data available ~last 12 months |
-| Yahoo Finance | `YahooAdapter` | Equities, ETFs, Crypto | Broad coverage, variable quality |
-| Dukascopy | `DukascopyAdapter` | Forex, Crypto | Requires `dukascopy-node` |
+| Yahoo Finance | `YahooAdapter` | Main US stocks and ETFs, Crypto; `extra_symbols` for more | Adjusted prices. Contains false highs and lows, and changes by about 1e-6 between downloads |
+| Binance | `BinanceAdapter` | Crypto, quoted in USDT or BTC | Full history, no key. Licence CC BY-NC-SA 4.0 with extra terms: do not redistribute |
+| Bitfinex | `BitfinexAdapter` | Crypto and XAUT, in US dollars | Full history, no key. PAXG not listed |
+| Dukascopy | `DukascopyAdapter` | Forex, gold, silver, Crypto | Requires Node.js; bid prices |
 | Nasdaq Data Link | `NasdaqDataLinkAdapter` | US equities | Daily only; WIKI/PRICES free until 2018-03-27, SHARADAR/SEP on subscription |
 | In-memory | `InMemorySource` | Any | Testing and research |
+
+### Compare two sources
+
+A certified stream has a valid shape; its prices can still be wrong. A second
+source finds what one source cannot show:
+
+```python
+from dal import compare_streams
+
+gaps = compare_streams(h_yahoo, h_binance)   # two handoffs or two DataFrames
+print(gaps[gaps["suspect"]])                 # bars where the sources disagree
+```
+
+It reports and never corrects. Two sources do not say which one is wrong.
 
 ### Nasdaq Data Link adapter (daily US equities)
 
@@ -294,9 +310,8 @@ mif-dqf is included in `DALHandoff.dqf_report`.
 
 ### Revalidating a certification manually, outside mif-dal
 
-If you hold a `DALHandoff` and want to revalidate it independently by calling
-`mif-dqf` directly (rather than going back through `mif-dal`), you must pass
-`raw_data_hash=handoff.assembly_hash` and `timeframe` explicitly:
+If you hold a `DALHandoff`, you can revalidate it with `mif-dqf` alone. Give the
+same calendar, timeframe and `mif-dqf` version:
 
 ```python
 from dqf import DQFConfig, DQFMode, DQFValidator
@@ -307,24 +322,18 @@ report = validator.validate(
     handoff.stream,
     calendar=handoff.calendar,
     timeframe=handoff.dqf_report.manifest["provenance"]["timeframe"],
-    raw_data_hash=handoff.assembly_hash,  # required to reproduce the same MIF-UID
 )
 
+assert report.verify()
 assert report.mif_uid == handoff.dqf_report.mif_uid
 ```
 
-**Warning**: `mif-dal`'s `assembly_hash` and `mif-dqf`'s self-computed default
-hash use two different, incompatible algorithms (different serialization,
-different output format). If you omit `raw_data_hash`, `mif-dqf` silently
-computes its own hash instead of raising an error — the call succeeds, but it
-produces a **different `MIF-UID`** than the one in the original
-`DALHandoff.dqf_report`, with no warning that anything went wrong. Always pass
-`raw_data_hash=handoff.assembly_hash` and the declared `timeframe` when
-revalidating outside `mif-dal`, and check `report.verify()`.
+`assembly_hash` is mif-dqf's own `mif-hash-v2`, without the `sha256:` prefix. It
+does not depend on pandas or pyarrow versions. If you pass it explicitly, add the
+prefix: `raw_data_hash=f"sha256:{handoff.assembly_hash}"`.
 
-**Known limit (lot 3 / 0.3.0)**: `assembly_hash` is still computed from
-`to_parquet()`, so the DAL-sourced MIF-UID remains dependent on pyarrow/pandas
-versions until canonical serialization is adopted (`mif-hash-v2`).
+Handoffs made with mif-dal 0.3.0 or earlier used a Parquet hash: their
+`assembly_hash` and MIF-UID cannot be compared with the new ones.
 
 ---
 

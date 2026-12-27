@@ -84,8 +84,7 @@ Hash computed **before** calendar alignment, before forward-fill, before
 any transformation. Consistent with mif-dqf's MIF-UID anchoring on raw data.
 
 ```python
-raw_bytes = raw_dataframe.to_parquet()  # deterministic
-assembly_hash = hashlib.sha256(raw_bytes).hexdigest()
+assembly_hash = canonical_hash(raw_dataframe).removeprefix("sha256:")  # mif-hash-v2
 # DQF is called after — hash is immutable
 ```
 
@@ -178,8 +177,8 @@ The `assembly_hash` passes through as `raw_data_hash` to mif-dqf, so both
 layers anchor on the same SHA-256. The `MIF-UID` produced by mif-dqf 2.0.0
 includes dqf_version, calendar, mode, timeframe and thresholds in its
 canonical-JSON hash, and `report.verify()` checks the signed manifest.
-**Known limit**: `assembly_hash` is still Parquet-derived and therefore
-depends on pandas/pyarrow versions until canonical `mif-hash-v2` adoption.
+`assembly_hash` is the `mif-hash-v2` of mif-dqf without its `sha256:` prefix. It
+hashes values, not a file, so it does not depend on pandas or pyarrow versions.
 
 ---
 

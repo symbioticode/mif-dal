@@ -2,6 +2,30 @@
 
 All notable changes to mif-dal are documented here.
 
+## [Unreleased]
+
+`assembly_hash` changes for every stream: under the versioning policy, prior
+handoffs are no longer comparable.
+
+### Fixed
+- `assembly_hash` is `mif-hash-v2`, computed on values instead of Parquet bytes.
+  The MIF-UID no longer depends on pandas or pyarrow, and is the one mif-dqf
+  gives alone (#17).
+- Dukascopy: volumes are requested. Without them, dukascopy-node adds flat
+  Saturday bars and every forex series longer than a week was `VOID`.
+- Dukascopy: works on Windows, and a missing Node.js raises an explicit error
+  instead of a silent `failed` (#19).
+- Dukascopy: no 365-day truncation by default (#20).
+- Yahoo and Dukascopy include the requested end date.
+- Integer OHLCV columns become float64 before hashing (#11).
+
+### Added
+- `YahooAdapter`: 27 US stocks and ETFs, and `extra_symbols` (#18). The
+  unadjusted `requests` fallback stays limited to crypto.
+- `BinanceAdapter`, `BitfinexAdapter` and `compare_streams` (#21).
+- Dukascopy: `NZD-USD`, `USD-CAD`, `XAU-USD`, `XAG-USD`.
+- `mif-dqf` 3.x is accepted.
+
 ## [0.3.0] — 2026-12-24
 
 ### Added

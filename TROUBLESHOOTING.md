@@ -208,8 +208,8 @@ If you see this warning, ensure you are on the current `mif-dal` release line.
 3. **Source data changed:** Yahoo Finance occasionally revises historical
    data. A call today may return different bytes than a call last month.
 
-**Not an expected cause:** mif-dal's hash computation is deterministic
-(`to_parquet()` on the same DataFrame always produces the same bytes).
+**Not an expected cause:** mif-dal hashes the values (`mif-hash-v2`), so the
+same DataFrame gives the same hash with any pandas or pyarrow version.
 If you suspect non-determinism in hashing, run the adversarial suite:
 
 ```bash

@@ -127,12 +127,11 @@ Each entry in `source_manifest` is a dict:
 
 ### `assembly_hash` semantics
 
-The `assembly_hash` is computed on raw OHLCV bytes **before** calendar
+The `assembly_hash` is computed on the raw OHLCV values **before** calendar
 alignment, forward-fill, or any other transformation (D-DAL-006).
 
 ```python
-raw_bytes = raw_dataframe.to_parquet()  # deterministic
-assembly_hash = hashlib.sha256(raw_bytes).hexdigest()
+assembly_hash = canonical_hash(raw_dataframe).removeprefix("sha256:")  # mif-hash-v2
 ```
 
 Two calls with the same asset, date range, and source produce the same hash.
@@ -185,9 +184,20 @@ from dal.adapters.kraken import KrakenAdapter
 from dal.adapters.yahoo import YahooAdapter
 ```
 
-- Equities, ETFs, crypto — broad coverage
+- Crypto, main US stocks and ETFs (`calendar="NYSE"`); more with
+  `YahooAdapter(extra_symbols={"BRK-B": "BRK-B"})`
 - Requires `yfinance >= 1.3.0, < 2.0.0`
 - Quality varies by asset and date range
+
+### BinanceAdapter, BitfinexAdapter
+
+```python
+from dal.adapters import BinanceAdapter, BitfinexAdapter
+```
+
+- Full crypto history, no key. Binance quotes in USDT (`BTC-USDT`), Bitfinex in
+  US dollars (`BTC-USD`, `XAUT-USD`)
+- Exchange outages leave real gaps: certify long intraday periods month by month
 
 ### DukascopyAdapter
 
@@ -195,7 +205,9 @@ from dal.adapters.yahoo import YahooAdapter
 from dal.adapters.dukascopy import DukascopyAdapter
 ```
 
-- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and the five forex majors: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD` (declare `calendar="FOREX_245"`; daily bars are certifiable with DQF 2.1.0)
+- Crypto (BTC, ETH, XRP, SOL, ADA, DOT, AVAX, LINK against USD) and seven forex pairs: `EUR-USD`, `GBP-USD`, `USD-JPY`, `USD-CHF`, `AUD-USD`, `NZD-USD`, `USD-CAD` (declare `calendar="FOREX_245"`; daily bars are certifiable)
+- Spot `XAU-USD` and `XAG-USD`: closed on Good Friday, which `FOREX_245` counts as a missing session, so a year that contains it is refused for now
+- No history limit by default; `max_history_days` sets one
 - Requires Node.js and `dukascopy-node` installed globally
 - Detected via `dukascopy-node --help` at runtime; tests skip if absent
 

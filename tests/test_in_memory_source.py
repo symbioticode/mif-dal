@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import hashlib
-
 import pandas as pd
 import pytest
+from dqf import canonical_hash
 
 from dal.adapters.in_memory import InMemorySource
 from dal.interfaces.source import FetchRequest, Source, SourceFetchError
@@ -52,11 +51,11 @@ class TestFetchSuccess:
         assert result.status == "success"
         assert result.rows == 30
 
-    def test_hash_is_sha256_of_parquet(self, long_stream: pd.DataFrame) -> None:
+    def test_hash_is_the_canonical_hash(self, long_stream: pd.DataFrame) -> None:
         src = InMemorySource("kraken", {"BTC-USD": long_stream})
         req = FetchRequest("BTC-USD", "2024-01-01", "2024-01-30")
         result = src.fetch(req)
-        expected = hashlib.sha256(long_stream.to_parquet()).hexdigest()
+        expected = canonical_hash(long_stream).removeprefix("sha256:")
         assert result.hash == expected
         assert len(result.hash) == 64
 

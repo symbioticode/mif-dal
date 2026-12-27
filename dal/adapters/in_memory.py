@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
 from datetime import UTC, datetime
 
 import pandas as pd
+from dqf import canonical_hash
 
 from dal.interfaces.source import FetchRequest, FetchResult, SourceFetchError
 
@@ -79,8 +79,7 @@ class InMemorySource:
         if self._truncate_end_days:
             df = df.iloc[: -self._truncate_end_days]
 
-        raw_bytes = df.to_parquet()
-        digest = hashlib.sha256(raw_bytes).hexdigest()
+        digest = canonical_hash(df).removeprefix("sha256:")
 
         return FetchResult(
             data=df,

@@ -15,7 +15,6 @@ System requirements:
 
 Documented limitations:
     - PAXG not available → supports("PAXG-USD") returns False
-    - Max 12 months history per asset
     - Depends on Node.js subprocess → mandatory timeout
     - Bid price data only (no ask)
 
@@ -26,6 +25,7 @@ KB-008 pattern applied:
 from __future__ import annotations
 
 import hashlib
+import shutil
 import subprocess
 import tempfile
 from datetime import UTC, datetime
@@ -34,7 +34,7 @@ from typing import ClassVar
 
 import pandas as pd
 
-from dal.interfaces.source import FetchRequest, FetchResult
+from dal.interfaces.source import FetchRequest, FetchResult, SourceFetchError
 
 
 class DukascopyAdapter:
@@ -66,6 +66,11 @@ class DukascopyAdapter:
         "USD-JPY": "usdjpy",
         "USD-CHF": "usdchf",
         "AUD-USD": "audusd",
+        "NZD-USD": "nzdusd",
+        "USD-CAD": "usdcad",
+        # Spot gold and silver, same calendar
+        "XAU-USD": "xauusd",
+        "XAG-USD": "xagusd",
     }
 
     # DAL timeframe → dukascopy-node code mapping
@@ -82,12 +87,13 @@ class DukascopyAdapter:
     def __init__(
         self,
         node_timeout: int = 300,
-        max_history_days: int = 365,
+        max_history_days: int | None = None,
     ) -> None:
         """
         Args:
             node_timeout: Seconds before Node.js subprocess timeout.
-            max_history_days: Dukascopy limit (12 months = 365 days).
+            max_history_days: Optional cap chosen by the caller. The source has
+                no such limit; a capped request is reported "partial".
         """
         self._timeout = node_timeout
         self._max_days = max_history_days
@@ -145,45 +151,48 @@ class DukascopyAdapter:
             )
 
         if not self._is_node_available():
-            return FetchResult(
-                data=pd.DataFrame(),
-                hash="",
-                status="failed",
+            raise SourceFetchError(
+                "dukascopy: Node.js (npx) and dukascopy-node are required and were "
+                "not found or did not answer",
                 source_id=self.source_id,
-                fetched_at=fetched_at,
-                rows=0,
-                timeframe=request.timeframe,
-                fallback=False,
+                retryable=False,
             )
 
         duka_symbol = self.SYMBOL_MAP[request.asset_id]
         duka_timeframe = self.TIMEFRAME_MAP[request.timeframe]
 
-        # Dukascopy limited to 12 months — document truncation in FetchResult
+        # Optional cap — document truncation in FetchResult
         start_ts = pd.Timestamp(request.start, tz="UTC")
         end_ts = pd.Timestamp(request.end, tz="UTC")
         actual_start = start_ts
         truncated = False
-        if (end_ts - start_ts).days > self._max_days:
+        if self._max_days is not None and (end_ts - start_ts).days > self._max_days:
             actual_start = end_ts - pd.Timedelta(days=self._max_days)
             truncated = True
 
         with tempfile.TemporaryDirectory() as tmpdir:
             cmd = [
-                "npx",
+                self._npx(),
+                "--yes",
                 "dukascopy-node",
                 "-i",
                 duka_symbol,
                 "-from",
                 actual_start.strftime("%Y-%m-%d"),
                 "-to",
-                end_ts.strftime("%Y-%m-%d"),
+                # dukascopy-node excludes the end date; DAL includes it
+                (end_ts + pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
                 "-t",
                 duka_timeframe,
                 "-f",
                 "csv",
                 "-p",
                 "bid",
+                # Without volumes, dukascopy-node cannot drop the flat bars it
+                # invents on closed days (Saturdays), and DQF returns VOID
+                "-v",
+                "-r",
+                "3",
                 "-dir",
                 tmpdir,
             ]
@@ -253,6 +262,8 @@ class DukascopyAdapter:
             file_hash = hashlib.sha256(raw_bytes).hexdigest()
 
             df = self._parse_csv(raw_bytes)
+            if not df.empty:
+                df = df[df.index < end_ts + pd.Timedelta(days=1)]
 
         if df.empty:
             return FetchResult(
@@ -280,6 +291,11 @@ class DukascopyAdapter:
 
     # ── Internal methods ─────────────────────────────────────────────────
 
+    @staticmethod
+    def _npx() -> str:
+        """Full path of npx: on Windows the executable is npx.CMD."""
+        return shutil.which("npx") or "npx"
+
     def _is_node_available(self) -> bool:
         """
         Check Node.js + dukascopy-node availability once
@@ -289,9 +305,9 @@ class DukascopyAdapter:
             return self._node_available
         try:
             r = subprocess.run(
-                ["npx", "dukascopy-node", "--help"],
+                [self._npx(), "--yes", "dukascopy-node", "--help"],
                 capture_output=True,
-                timeout=15,
+                timeout=60,  # the first call may download the package
                 stdin=subprocess.DEVNULL,
             )
             self._node_available = r.returncode == 0

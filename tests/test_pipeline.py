@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
-from dqf import DQFMode
+from dqf import DQFConfig, DQFMode, DQFValidator, canonical_hash
 
 from dal.core.handoff import DALHandoff
 from dal.core.pipeline import assemble_handoff
@@ -97,12 +96,48 @@ class TestHappyPath:
 
 
 class TestAssemblyHash:
-    def test_hash_matches_parquet_sha256(
+    def test_hash_is_the_canonical_hash_of_dqf(
         self, base_kwargs: dict[str, Any], sample_stream: pd.DataFrame
     ) -> None:
         h = assemble_handoff(**base_kwargs)
-        expected = hashlib.sha256(sample_stream.to_parquet()).hexdigest()
-        assert h.assembly_hash == expected
+        assert f"sha256:{h.assembly_hash}" == canonical_hash(sample_stream)
+
+    def test_uid_is_the_same_with_or_without_dal(
+        self, base_kwargs: dict[str, Any], sample_stream: pd.DataFrame
+    ) -> None:
+        h = assemble_handoff(**base_kwargs)
+        alone = DQFValidator(DQFConfig(mode=base_kwargs["dqf_mode"])).validate(
+            sample_stream, calendar=base_kwargs["calendar"], timeframe="1d"
+        )
+        assert h.dqf_report.mif_uid == alone.mif_uid
+
+    def test_reference_hash_is_constant(self, base_kwargs: dict[str, Any]) -> None:
+        """Same constant in every CI environment, and in the mif-dqf CI."""
+        o = [100.0, 101.0, 102.0, 103.0, 104.0]
+        stream = pd.DataFrame(
+            {
+                "open": o,
+                "high": [x + 1 for x in o],
+                "low": [x - 1 for x in o],
+                "close": o,
+                "volume": 10.0,
+            },
+            index=pd.date_range("2024-01-01", periods=5, tz="UTC"),
+        )
+        h = assemble_handoff(**{**base_kwargs, "raw_stream": stream})
+        assert h.assembly_hash == (
+            "124ad2ca65b596ccf0bcc0a8044b3afeb7ac72b2004badc21bf04807a807abfc"
+        )
+
+    def test_integer_volume_is_accepted_with_the_same_hash(
+        self, base_kwargs: dict[str, Any], sample_stream: pd.DataFrame
+    ) -> None:
+        whole = sample_stream.assign(volume=sample_stream["volume"].round())
+        a = assemble_handoff(**{**base_kwargs, "raw_stream": whole})
+        integers = whole.astype({"volume": "int64"})
+        b = assemble_handoff(**{**base_kwargs, "raw_stream": integers})
+        assert b.stream["volume"].dtype == "float64"
+        assert a.assembly_hash == b.assembly_hash
 
     def test_raw_data_hash_passed_to_validator(
         self, base_kwargs: dict[str, Any]
@@ -114,9 +149,7 @@ class TestAssemblyHash:
             instance.validate.return_value = _fake_report("CERTIFIED")
             assemble_handoff(**base_kwargs)
             call = instance.validate.call_args
-            expected_hash = hashlib.sha256(
-                base_kwargs["raw_stream"].to_parquet()
-            ).hexdigest()
+            expected_hash = canonical_hash(base_kwargs["raw_stream"])
             assert call.kwargs["raw_data_hash"] == expected_hash
             assert call.kwargs["calendar"] == "NYSE"
             assert call.kwargs["timeframe"] == "1d"
