@@ -260,7 +260,8 @@ except DALHandoffError as e:
 ```
 
 Errors are atomic: either a complete `DALHandoff` is returned, or an exception
-is raised. There is no partial or degraded return value.
+is raised. An incomplete date range is returned, with `coverage` set to `PARTIAL`
+or `DEGRADED`.
 
 ---
 
@@ -298,10 +299,10 @@ python scripts/adversarial_dal_check_p3.py    # Adversarial suite (65 checks)
 
 | Document | Description |
 |---|---|
-| [docs/API.md](docs/API.md) | Full public API reference |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline, decisions, component map |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common issues (Kraken limits, NixOS, Dukascopy) |
-| [docs/DAL_SPECIFICATION_v1.0.md](docs/DAL_SPECIFICATION_v1.0.md) | Formal specification — source of truth |
+| [docs/API.md](https://github.com/symbioticode/mif-dal/blob/main/docs/API.md) | Full public API reference |
+| [docs/ARCHITECTURE.md](https://github.com/symbioticode/mif-dal/blob/main/docs/ARCHITECTURE.md) | Pipeline, decisions, component map |
+| [TROUBLESHOOTING.md](https://github.com/symbioticode/mif-dal/blob/main/TROUBLESHOOTING.md) | Common issues (Kraken limits, NixOS, Dukascopy) |
+| [docs/DAL_SPECIFICATION_v1.0.md](https://github.com/symbioticode/mif-dal/blob/main/docs/DAL_SPECIFICATION_v1.0.md) | Formal specification — source of truth |
 
 ---
 
@@ -346,6 +347,6 @@ Handoffs made with mif-dal 0.3.0 or earlier used a Parquet hash: their
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/symbioticode/mif-dal/blob/main/LICENSE).
 
 Part of the [MIF ecosystem](https://github.com/symbioticode) by symbioticode.
