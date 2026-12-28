@@ -1,8 +1,10 @@
 # MIF-DAL — Data Abstraction Layer
 
 [![Tests](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml)
-
-[PyPI](https://pypi.org/project/mif-dal/) | Python 3.11+ | [MIT license](https://github.com/symbioticode/mif-dal/blob/main/LICENSE) | [Changelog](https://github.com/symbioticode/mif-dal/blob/main/CHANGELOG.md)
+[![PyPI version](https://img.shields.io/pypi/v/mif-dal)](https://pypi.org/project/mif-dal/)
+[![Python versions](https://img.shields.io/pypi/pyversions/mif-dal)](https://pypi.org/project/mif-dal/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](https://github.com/symbioticode/mif-dal/blob/main/LICENSE)
+[![Changelog](https://img.shields.io/badge/changelog-md-blue)](https://github.com/symbioticode/mif-dal/blob/main/CHANGELOG.md)
 
 **mif-dal** is the data assembly layer of the [MIF ecosystem](#the-mif-ecosystem).
 It fetches OHLCV market data from external sources, certifies it through
