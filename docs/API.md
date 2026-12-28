@@ -26,7 +26,7 @@ handoff = dal.get_certified_stream(
     calendar: str,           # mandatory, see Calendars
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
     dqf_version_target: str, # minimum mif-dqf version, e.g. "3.0.0"
-    dqf_config: DQFConfig | None = None,  # thresholds; mode must be CERTIFICATION, not enforced yet
+    dqf_config: DQFConfig | None = None,  # thresholds; mode must be CERTIFICATION
 ) -> DALHandoff
 ```
 
@@ -34,7 +34,7 @@ handoff = dal.get_certified_stream(
 
 | Exception | Condition |
 |---|---|
-| `DALConfigError` | `calendar` or `timeframe` missing/invalid before any network call |
+| `DALConfigError` | `calendar` or `timeframe` missing/invalid, or `dqf_config` mode different from the method's; raised before any network call |
 | `DALVersionError` | Installed mif-dqf < `dqf_version_target` |
 | `DALHandoffError` | DQF VOID/FAIL/UNCERTIFIED, invalid signature (`DQF_SIGNATURE`), or all sources failed |
 
@@ -57,13 +57,14 @@ handoff = dal.get_diagnostic_stream(
     calendar: str,           # required even in diagnostic (DALHandoff invariant)
     dqf_version_target: str = "",
     timeframe: str = "1D",   # DAL cadence code (1M=minute, 1Mo=month)
-    dqf_config: DQFConfig | None = None,
+    dqf_config: DQFConfig | None = None,  # thresholds; mode must be DIAGNOSTIC
 ) -> DALHandoff
 ```
 
 Returns a `DALHandoff` on PASS/WARNING. Raises `DALHandoffError` on DQF
 VOID/FAIL/UNCERTIFIED or invalid signature (`DQF_SIGNATURE`); the full result
-is always available in `handoff.dqf_report` when emitted.
+is always available in `handoff.dqf_report` when emitted. Raises `DALConfigError`
+when the `dqf_config` mode is not DIAGNOSTIC.
 
 ---
 
