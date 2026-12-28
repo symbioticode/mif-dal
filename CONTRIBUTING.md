@@ -206,7 +206,8 @@ mypy dal
 
 **Checklist**:
 - [ ] `./scripts/dev.sh check` passes (ruff + mypy + pytest)
-- [ ] `python scripts/adversarial_dal_check_p3.py` — no new failure (2 known)
+- [ ] `python scripts/adversarial_dal_check_p3.py` — no new failure. Known:
+  `DQF_FAIL` found in `exceptions.py`, and on Windows the module import check
 - [ ] New tests added (if applicable)
 - [ ] Documentation updated (if applicable)
 - [ ] Commit messages follow convention
@@ -237,7 +238,7 @@ How was this tested?
 
 ## Checklist
 - [ ] dev.sh check passes
-- [ ] adversarial check: no new failure (2 known)
+- [ ] adversarial check: no new failure (known ones listed above)
 - [ ] Code follows style guide
 - [ ] Documentation updated
 - [ ] No breaking changes (or documented)
