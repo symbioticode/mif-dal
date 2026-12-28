@@ -6,7 +6,7 @@ from importlib.metadata import version as _pkg_version
 try:
     __version__ = _pkg_version("mif-dal")
 except PackageNotFoundError:
-    __version__ = "0.4.0"
+    __version__ = "0.4.1"
 
 from dal.core.compare import compare_streams
 from dal.core.config import DALConfig

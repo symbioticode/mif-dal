@@ -1,8 +1,10 @@
 # MIF-DAL — Data Abstraction Layer
 
 [![Tests](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/symbioticode/mif-dal/actions/workflows/ci.yml)
-
-[PyPI](https://pypi.org/project/mif-dal/) | Python 3.11+ | [MIT license](https://github.com/symbioticode/mif-dal/blob/main/LICENSE) | [Changelog](https://github.com/symbioticode/mif-dal/blob/main/CHANGELOG.md)
+[![PyPI version](https://img.shields.io/pypi/v/mif-dal)](https://pypi.org/project/mif-dal/)
+[![Python versions](https://img.shields.io/pypi/pyversions/mif-dal)](https://pypi.org/project/mif-dal/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow)](https://github.com/symbioticode/mif-dal/blob/main/LICENSE)
+[![Changelog](https://img.shields.io/badge/changelog-md-blue)](https://github.com/symbioticode/mif-dal/blob/main/CHANGELOG.md)
 
 **mif-dal** is the data assembly layer of the [MIF ecosystem](#the-mif-ecosystem).
 It fetches OHLCV market data from external sources, certifies it through
@@ -258,7 +260,8 @@ except DALHandoffError as e:
 ```
 
 Errors are atomic: either a complete `DALHandoff` is returned, or an exception
-is raised. There is no partial or degraded return value.
+is raised. An incomplete date range is returned, with `coverage` set to `PARTIAL`
+or `DEGRADED`.
 
 ---
 
@@ -296,10 +299,10 @@ python scripts/adversarial_dal_check_p3.py    # Adversarial suite (65 checks)
 
 | Document | Description |
 |---|---|
-| [docs/API.md](docs/API.md) | Full public API reference |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Pipeline, decisions, component map |
-| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Common issues (Kraken limits, NixOS, Dukascopy) |
-| [docs/DAL_SPECIFICATION_v1.0.md](docs/DAL_SPECIFICATION_v1.0.md) | Formal specification — source of truth |
+| [docs/API.md](https://github.com/symbioticode/mif-dal/blob/main/docs/API.md) | Full public API reference |
+| [docs/ARCHITECTURE.md](https://github.com/symbioticode/mif-dal/blob/main/docs/ARCHITECTURE.md) | Pipeline, decisions, component map |
+| [TROUBLESHOOTING.md](https://github.com/symbioticode/mif-dal/blob/main/TROUBLESHOOTING.md) | Common issues (Kraken limits, NixOS, Dukascopy) |
+| [docs/DAL_SPECIFICATION_v1.0.md](https://github.com/symbioticode/mif-dal/blob/main/docs/DAL_SPECIFICATION_v1.0.md) | Formal specification — source of truth |
 
 ---
 
@@ -344,6 +347,6 @@ Handoffs made with mif-dal 0.3.0 or earlier used a Parquet hash: their
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/symbioticode/mif-dal/blob/main/LICENSE).
 
 Part of the [MIF ecosystem](https://github.com/symbioticode) by symbioticode.

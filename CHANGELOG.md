@@ -2,7 +2,9 @@
 
 All notable changes to mif-dal are documented here.
 
-## [Unreleased]
+## [0.4.1] — 2026-12-28
+
+`assembly_hash` does not change.
 
 ### Fixed
 - `dqf_config` can no longer change the mode of the method called (#26).
