@@ -97,11 +97,11 @@ DAL resolves which source to use from a declared preference list
 
 - **Primary source succeeds, full range**: `source_used = preferred`,
   `fallback_triggered = false`, recorded in `source_manifest`.
-- **Primary source fails or returns incomplete data**: DAL attempts
-  the next source. `fallback_triggered = true` recorded per entry.
-  **Not implemented for incomplete data in 0.4.0**: a source that returns an
-  incomplete range is kept, and only a failure triggers the fallback
-  (issue #27, decision needed).
+- **Primary source fails**: DAL attempts the next source.
+  `fallback_triggered = true` recorded per entry.
+- **Primary source returns an incomplete range**: DAL keeps it and reports it in
+  `coverage`, `truncated_days` and the AQI (S2). It does not try the next source:
+  another source has other prices, and the caller must choose it (issue #27).
 - **All sources fail**: raises `DALHandoffError` with the full
   failure chain (each source, its error, its number of retries).
 
@@ -302,7 +302,7 @@ The `max(0, ...)` floor prevents negative values when penalties accumulate.
 
 | Intervention | Gravity | Trigger condition |
 |-------------|---------|-------------------|
-| Source fallback triggered | 0.20 | Preferred source unavailable or incomplete |
+| Source fallback triggered | 0.20 | Preferred source failed |
 | Retry required | 0.05 per retry | Transient source failure, up to 3 retries |
 | Date range truncated (start) | 0.10 | Source history starts after requested start |
 | Date range truncated (end) | 0.10 | Source ends before requested end |
