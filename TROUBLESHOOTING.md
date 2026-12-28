@@ -43,7 +43,7 @@ h = dal.get_certified_stream(
 **Symptom:**
 
 ```
-dukascopy: Node.js (npx) and dukascopy-node are required and were not found
+dukascopy: Node.js (npx) and dukascopy-node are required and were not found or did not answer
 ```
 
 or tests marked as skipped with `skip_if_no_dukascopy`.
