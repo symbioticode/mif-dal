@@ -5,7 +5,7 @@ YahooAdapter — implementation of Source Protocol via yfinance 1.3.0.
 
 Responsibility:
     Download OHLCV data via yfinance (yahoo finance),
-    normalize the DataFrame, calculate SHA-256 hash of raw bytes,
+    normalize the DataFrame, hash the values (mif-hash-v2),
     and return a FetchResult.
 
 Documented limitations:

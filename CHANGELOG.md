@@ -2,6 +2,12 @@
 
 All notable changes to mif-dal are documented here.
 
+## [Unreleased]
+
+### Changed
+- Documents corrected after an independent check: order of the steps, incomplete
+  sources, quote currencies, `dqf_config`, troubleshooting commands.
+
 ## [0.4.0] — 2026-12-27
 
 `assembly_hash` changes for every stream: handoffs from 0.3.0 and earlier are no
@@ -15,7 +21,8 @@ stays below 1.0.0 because the package is still alpha.
 - Dukascopy: volumes are requested. Without them, dukascopy-node adds flat
   Saturday bars and every forex series longer than a week was `VOID`.
 - Dukascopy: works on Windows, and a missing Node.js raises an explicit error
-  instead of a silent `failed` (#19).
+  instead of a silent `failed` (#19). `npx` runs with `--yes`, and dukascopy-node
+  retries three times.
 - Dukascopy: no 365-day truncation by default (#20).
 - Yahoo and Dukascopy include the requested end date.
 - Integer OHLCV columns become float64 before hashing (#11).

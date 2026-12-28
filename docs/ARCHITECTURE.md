@@ -27,14 +27,15 @@ Caller
           │  → fallback on failure (recorded in source_manifest)
           │  → DALHandoffError if all sources fail
           ▼
-    [S3] Assembly Hash                     [CORE]
-          │  mif-hash-v2 of the values, before any check
-          │  assembly_hash = immutable from this point
-          ▼
     [S2] Stream Completeness               [ADVISORY]
           │  coverage = FULL | PARTIAL | DEGRADED
           │  truncated_days computed
           │  AQI penalties applied
+          │  an incomplete stream is kept, not replaced by the next source
+          ▼
+    [S3] Assembly Hash                     [CORE]
+          │  mif-hash-v2 of the values, before any check
+          │  assembly_hash = immutable from this point
           ▼
     [S4] DQF Gate                          [CORE]
           │  mif-dqf validates OHLCV physics, calendar, gaps
@@ -135,8 +136,7 @@ mif-dal/
 │   │   ├── handoff.py      # DALHandoff (frozen dataclass, 15 fields)
 │   │   ├── compare.py      # compare_streams: two sources, bar by bar
 │   │   ├── pipeline.py     # S1→S5 orchestration
-│   │   ├── sources.py      # source resolution, AQI computation
-│   │   └── assembler.py    # stream assembly utilities
+│   │   └── sources.py      # source resolution, completeness, AQI
 │   ├── adapters/
 │   │   ├── kraken.py       # KrakenAdapter
 │   │   ├── yahoo.py        # YahooAdapter

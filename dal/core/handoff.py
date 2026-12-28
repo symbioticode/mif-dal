@@ -1,7 +1,7 @@
 """DALHandoff — immutable transfer object from MIF-DAL to its callers.
 
 Spec: docs/DAL_SPECIFICATION_v1.0.md Section 5
-Decisions: D-DAL-002 (single transfer object), D-DAL-006 (raw-bytes hash),
+Decisions: D-DAL-002 (single transfer object), D-DAL-006 (hash of the values received),
            D-DAL-007 (one asset per handoff)
 """
 
@@ -72,7 +72,7 @@ class DALHandoff:
             raise ValueError("stream DatetimeIndex must be timezone-aware (UTC)")
         if self.stream[list(_OHLCV_COLUMNS)].isna().any().any():
             raise ValueError(
-                "stream contains NaN values (DQF must clean before handoff)"
+                "stream contains NaN values (DQF refuses them, it does not clean)"
             )
         if not self.stream.index.is_monotonic_increasing:
             raise ValueError("stream index must be sorted ascending")

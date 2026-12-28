@@ -2,7 +2,7 @@
 
 Spec: docs/DAL_SPECIFICATION_v1.0.md §S3, §S4, §S5.
 Decisions: D-DAL-002 (single transfer object), D-DAL-005 (DQF gate),
-           D-DAL-006 (raw-bytes hash anchored both sides).
+           D-DAL-006 (same hash on both sides).
 """
 
 from __future__ import annotations

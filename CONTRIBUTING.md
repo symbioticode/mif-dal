@@ -108,8 +108,6 @@ We welcome code contributions! Follow these steps:
    ```
 
 3. **Make Changes**
-   - Read `halo/project_instructions.md` first
-   - Read `halo/anamnese_state.yaml` for current project state
    - Follow specs in `docs/DAL_SPECIFICATION_v1.0.md`
    - Write code
    - Add tests
@@ -208,7 +206,8 @@ mypy dal
 
 **Checklist**:
 - [ ] `./scripts/dev.sh check` passes (ruff + mypy + pytest)
-- [ ] `python scripts/adversarial_dal_check_p3.py` — 65/65 PASS
+- [ ] `python scripts/adversarial_dal_check_p3.py` — no new failure. Known:
+  `DQF_FAIL` found in `exceptions.py`, and on Windows the module import check
 - [ ] New tests added (if applicable)
 - [ ] Documentation updated (if applicable)
 - [ ] Commit messages follow convention
@@ -239,7 +238,7 @@ How was this tested?
 
 ## Checklist
 - [ ] dev.sh check passes
-- [ ] adversarial check 65/65
+- [ ] adversarial check: no new failure (known ones listed above)
 - [ ] Code follows style guide
 - [ ] Documentation updated
 - [ ] No breaking changes (or documented)
@@ -290,14 +289,10 @@ How was this tested?
 
 ```
 tests/
-├── unit/                  # Unit tests (isolate components)
-│   ├── test_handoff.py
-│   ├── test_pipeline.py
-│   └── ...
-├── integration/           # Integration tests (end-to-end)
-│   ├── test_dal.py
-│   └── test_sources.py
-└── conftest.py           # Pytest fixtures
+├── test_handoff.py, test_pipeline.py, test_sources.py, ...
+├── test_*_adapter.py      # one file per source
+├── test_integration.py    # end-to-end
+└── conftest.py            # Pytest fixtures
 ```
 
 ### Coverage Requirements
@@ -340,7 +335,7 @@ Source Adapters → Resolver → Pipeline → DALHandoff → Caller
      (fetch)    (fallback)  (DQF gate)   (frozen)
 ```
 
-Key architectural decisions are documented in `halo/anamnese_state.yaml` (section `decisions_immuables`). Do not modify them without escalation.
+Key architectural decisions are documented in `docs/ARCHITECTURE.md` and `docs/DAL_SPECIFICATION_v1.0.md`. Do not modify them without escalation.
 
 ---
 

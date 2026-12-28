@@ -1,5 +1,9 @@
 # Guide Complet Dukascopy sur NixOS
 
+> **Archive.** Ce guide décrit un projet antérieur. Les modules qu'il cite
+> n'existent pas ici, la limite de 12 mois n'existe plus et mif-dqf ne nettoie pas
+> les données. Voir `DukascopyAdapter` dans [docs/API.md](../docs/API.md).
+
 **Documentation complète : Installation → Utilisation → Intégration**
 
 Date: 31 Octobre 2024  

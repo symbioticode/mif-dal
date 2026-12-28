@@ -178,11 +178,17 @@ as a `dimensions` entry in a D-SIG signal.
 |---|---|---|---|
 | Kraken | `KrakenAdapter` | Crypto pairs | Data available ~last 12 months |
 | Yahoo Finance | `YahooAdapter` | Main US stocks and ETFs, Crypto; `extra_symbols` for more | Adjusted prices. Contains false highs and lows, and changes by about 1e-6 between downloads |
-| Binance | `BinanceAdapter` | Crypto, quoted in USDT or BTC | Full history, no key. Licence CC BY-NC-SA 4.0 with extra terms: do not redistribute |
+| Binance | `BinanceAdapter` | Crypto, quoted in USDT, USDC, FDUSD, BTC, ETH, BNB or EUR | Full history, no key. Licence CC BY-NC-SA 4.0 with extra terms: do not redistribute |
 | Bitfinex | `BitfinexAdapter` | Crypto and XAUT, in US dollars | Full history, no key. PAXG not listed |
 | Dukascopy | `DukascopyAdapter` | Forex, gold, silver, Crypto | Requires Node.js; bid prices |
 | Nasdaq Data Link | `NasdaqDataLinkAdapter` | US equities | Daily only; WIKI/PRICES free until 2018-03-27, SHARADAR/SEP on subscription |
 | In-memory | `InMemorySource` | Any | Testing and research |
+
+Only the Binance licence was checked. Read the terms of the other sources before
+sharing their data.
+
+A source that fails is replaced by the next one. A source that returns an
+incomplete range is kept: check `coverage` and `truncated_days`.
 
 ### Compare two sources
 
